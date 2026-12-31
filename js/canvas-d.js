@@ -8,7 +8,7 @@ import {
   drawImageCover,
   drawPhotoFallbackPlaceholder,
   fitTextToBox
-} from './canvas-utils.js';
+} from './canvas-utils.js?v=v7';
 
 export const TYPE_D_WIDTH = 1080;
 export const TYPE_D_HEIGHT = 1350;

@@ -14,7 +14,7 @@ import {
   loadInstallGuideDismissed,
   saveInstallGuideDismissed,
   DEFAULT_SETTINGS
-} from './store.js';
+} from './store.js?v=v7';
 import {
   ENGLISH_MONTHS,
   getJapaneseHolidaysForYear,
@@ -24,8 +24,8 @@ import {
   formatMonthDayJP,
   getNextMonthYearMonth,
   getTodayDateKey
-} from './holidays.js';
-import { SEASONAL_META } from './backgrounds.js';
+} from './holidays.js?v=v7';
+import { SEASONAL_META } from './backgrounds.js?v=v7';
 import {
   generateCaptionTypeA,
   generateCaptionTypeB,
@@ -33,12 +33,12 @@ import {
   generateCaptionTypeD,
   generateCaptionTypeE,
   generateGeminiPrompt
-} from './captions.js';
-import { renderCalendarCanvas } from './canvas-a.js';
-import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js';
-import { renderNoticeCanvas } from './canvas-c.js';
-import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js';
-import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js';
+} from './captions.js?v=v7';
+import { renderCalendarCanvas } from './canvas-a.js?v=v7';
+import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js?v=v7';
+import { renderNoticeCanvas } from './canvas-c.js?v=v7';
+import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js?v=v7';
+import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js?v=v7';
 
 // ==================== App State ====================
 
@@ -2755,7 +2755,17 @@ function init() {
   refreshHomeView();
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    });
+    navigator.serviceWorker
+      .register('./sw.js', { updateViaCache: 'none' })
+      .then((reg) => reg.update().catch(() => {}))
+      .catch(() => {});
   }
 }
 

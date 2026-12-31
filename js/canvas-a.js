@@ -1,0 +1,377 @@
+// Type A: Monthly Business Calendar Canvas Renderer (1080 x 1350 PNG)
+
+import { ENGLISH_MONTHS, getJapaneseHolidaysForYear, getDefaultClosedInfo, toDateKey } from './holidays.js';
+import { SEASONAL_META, drawSeasonalBackground } from './backgrounds.js';
+import { ensureCanvasFonts, loadImage, drawRoundedRect, drawImageCover, fitTextToBox } from './canvas-utils.js';
+
+export const TYPE_A_WIDTH = 1080;
+export const TYPE_A_HEIGHT = 1350;
+
+export async function renderCalendarCanvas(canvas, state, settings) {
+  await ensureCanvasFonts();
+
+  canvas.width = TYPE_A_WIDTH;
+  canvas.height = TYPE_A_HEIGHT;
+  const ctx = canvas.getContext('2d');
+
+  const year = Number(state.year) || new Date().getFullYear();
+  const month = Number(state.month) || 1;
+  const presetMonth = Number(state.presetMonth) || month;
+  const meta = SEASONAL_META[presetMonth] || SEASONAL_META[1];
+
+  // 1. Background (custom photo or seasonal preset)
+  ctx.clearRect(0, 0, TYPE_A_WIDTH, TYPE_A_HEIGHT);
+  if (state.bgMode === 'custom' && state.customBgDataUrl) {
+    try {
+      const bgImg = await loadImage(state.customBgDataUrl);
+      drawImageCover(ctx, bgImg, 0, 0, TYPE_A_WIDTH, TYPE_A_HEIGHT, 0, 0, 1);
+    } catch {
+      drawSeasonalBackground(ctx, TYPE_A_WIDTH, TYPE_A_HEIGHT, presetMonth);
+    }
+  } else {
+    drawSeasonalBackground(ctx, TYPE_A_WIDTH, TYPE_A_HEIGHT, presetMonth);
+  }
+
+  // Fixed subtle scrim overlay for readability (stronger at top for logo contrast)
+  const topScrim = ctx.createLinearGradient(0, 0, 0, 360);
+  topScrim.addColorStop(0, 'rgba(12, 10, 12, 0.42)');
+  topScrim.addColorStop(1, 'rgba(12, 10, 12, 0.14)');
+  ctx.fillStyle = topScrim;
+  ctx.fillRect(0, 0, TYPE_A_WIDTH, TYPE_A_HEIGHT);
+
+  // 2. Top-right business hours pill
+  if (state.showHoursPill !== false && settings.hours) {
+    const pillText = `営業時間 ${settings.hours}`;
+    ctx.save();
+    ctx.font = '700 24px "Noto Sans JP", sans-serif';
+    const textW = ctx.measureText(pillText).width;
+    const pillW = Math.min(400, Math.max(240, textW + 48));
+    const pillH = 52;
+    const pillX = TYPE_A_WIDTH - 44 - pillW;
+    const pillY = 30;
+
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.22)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 3;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+    drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 26);
+    ctx.fill();
+
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = '#2B211E';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pillText, pillX + pillW / 2, pillY + pillH / 2 + 1);
+    ctx.restore();
+  }
+
+  // 3. Top store logo in cursive (white or yellow)
+  ctx.save();
+  const logoColor = state.logoColor === 'yellow' ? '#FFE47A' : '#FFFFFF';
+  ctx.font = '700 72px "Dancing Script", "Great Vibes", cursive';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+  ctx.shadowBlur = 14;
+  ctx.shadowOffsetY = 3;
+  ctx.fillStyle = logoColor;
+  ctx.fillText(settings.storeNameEn || 'Manhattan Street', TYPE_A_WIDTH / 2, 122);
+  ctx.restore();
+
+  // 4. Below logo: Huge Month Number + Serif English Month + Year
+  ctx.save();
+  const engMonth = ENGLISH_MONTHS[month - 1] || '';
+  const monthStr = String(month);
+  const yearStr = String(year);
+
+  ctx.font = '700 132px "Playfair Display", Georgia, serif';
+  const numW = ctx.measureText(monthStr).width;
+
+  ctx.font = '700 54px "Playfair Display", Georgia, serif';
+  const engW = ctx.measureText(engMonth).width;
+
+  const gap = 24;
+  const totalHeaderW = numW + gap + engW;
+  const startHeaderX = (TYPE_A_WIDTH - totalHeaderW) / 2;
+  const centerY = 232;
+
+  // Huge month number: white fill with bold red/seasonal outline
+  ctx.font = '700 132px "Playfair Display", Georgia, serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+  ctx.shadowBlur = 14;
+  ctx.shadowOffsetY = 4;
+  ctx.lineWidth = 14;
+  ctx.strokeStyle = meta.accentColor || '#C82829';
+  ctx.strokeText(monthStr, startHeaderX, centerY);
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(monthStr, startHeaderX, centerY);
+
+  // English month + Year beside the big month number
+  const textX = startHeaderX + numW + gap;
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 52px "Playfair Display", Georgia, serif';
+  ctx.fillText(engMonth, textX, centerY - 14);
+
+  ctx.font = '600 32px "Playfair Display", Georgia, serif';
+  ctx.fillStyle = 'rgba(255, 250, 240, 0.94)';
+  ctx.fillText(yearStr, textX + 2, centerY + 34);
+  ctx.restore();
+
+  // 5. Calendar Table (Sunday start)
+  const marginX = 44;
+  const tableW = TYPE_A_WIDTH - marginX * 2; // 992
+  const colGap = 10;
+  const rowGap = 10;
+  const cellW = (tableW - colGap * 6) / 7;
+
+  // Weekday headers
+  const headerY = 318;
+  const headerH = 54;
+  ctx.save();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.16)';
+  ctx.shadowBlur = 10;
+  drawRoundedRect(ctx, marginX, headerY, tableW, headerH, 16);
+  ctx.fill();
+
+  ctx.shadowColor = 'transparent';
+  ctx.font = '700 30px "Noto Sans JP", sans-serif';
+  ctx.fillStyle = '#C82829';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+  for (let c = 0; c < 7; c++) {
+    const cx = marginX + c * (cellW + colGap) + cellW / 2;
+    ctx.fillText(weekdays[c], cx, headerY + headerH / 2 + 1);
+  }
+  ctx.restore();
+
+  // Calculate month grid
+  const firstDow = new Date(year, month - 1, 1).getDay(); // 0=Sun..6=Sat
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const totalSlots = firstDow + daysInMonth;
+  const rows = Math.ceil(totalSlots / 7); // 4, 5, or 6
+
+  const gridTopY = headerY + headerH + 14;
+  const gridBottomY = 1112;
+  const availH = gridBottomY - gridTopY;
+  const cellH = (availH - rowGap * (rows - 1)) / rows;
+
+  const holidays = getJapaneseHolidaysForYear(year);
+  const closedOverrides = state.closedOverrides || {};
+  const events = state.events || {};
+  const specialDays = state.specialDays || {};
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < 7; c++) {
+      const slot = r * 7 + c;
+      const dayNum = slot - firstDow + 1;
+      const x = marginX + c * (cellW + colGap);
+      const y = gridTopY + r * (cellH + rowGap);
+
+      if (dayNum < 1 || dayNum > daysInMonth) {
+        // Out-of-month cells are blank
+        continue;
+      }
+
+      const dateKey = toDateKey(year, month, dayNum);
+      const defaultClosed = getDefaultClosedInfo(year, month, dayNum, holidays).isClosed;
+      const isClosed = Object.prototype.hasOwnProperty.call(closedOverrides, dateKey)
+        ? Boolean(closedOverrides[dateKey])
+        : defaultClosed;
+
+      const eventLabel = (events[dateKey] || '').trim();
+      const specialObj = specialDays[dateKey];
+      const specialLabel = specialObj && specialObj.label ? specialObj.label.trim() : '';
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.16)';
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 2;
+
+      if (eventLabel) {
+        // Event day: orange to yellow gradient
+        const eg = ctx.createLinearGradient(x, y, x + cellW, y + cellH);
+        eg.addColorStop(0, '#FF8A2B');
+        eg.addColorStop(1, '#FFD452');
+        ctx.fillStyle = eg;
+        drawRoundedRect(ctx, x, y, cellW, cellH, 16);
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+
+        // Border highlight
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.stroke();
+
+        // Day number
+        ctx.fillStyle = '#3B1B05';
+        ctx.font = '700 30px "Noto Sans JP", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(String(dayNum), x + 12, y + 10);
+
+        // Event label
+        const fitted = fitTextToBox(
+          ctx,
+          eventLabel,
+          cellW - 16,
+          2,
+          23,
+          15,
+          '700 {size}px "Noto Sans JP", sans-serif'
+        );
+        ctx.font = `700 ${fitted.fontSize}px "Noto Sans JP", sans-serif`;
+        ctx.fillStyle = '#2D1404';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const lineH = fitted.fontSize * 1.2;
+        const areaTop = y + 46;
+        const areaCenterY = areaTop + (cellH - 52) / 2;
+        const firstLineY = areaCenterY - ((fitted.lines.length - 1) * lineH) / 2;
+        fitted.lines.forEach((ln, idx) => {
+          ctx.fillText(ln, x + cellW / 2, firstLineY + idx * lineH);
+        });
+      } else if (specialLabel) {
+        // Special day: pale pink cell
+        ctx.fillStyle = '#FADADD';
+        drawRoundedRect(ctx, x, y, cellW, cellH, 16);
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+
+        ctx.fillStyle = '#7A1C32';
+        ctx.font = '700 30px "Noto Sans JP", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(String(dayNum), x + 12, y + 10);
+
+        const fitted = fitTextToBox(
+          ctx,
+          specialLabel,
+          cellW - 16,
+          2,
+          22,
+          14,
+          '700 {size}px "Noto Sans JP", sans-serif'
+        );
+        ctx.font = `700 ${fitted.fontSize}px "Noto Sans JP", sans-serif`;
+        ctx.fillStyle = '#6D182C';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const lineH = fitted.fontSize * 1.2;
+        const areaTop = y + 46;
+        const areaCenterY = areaTop + (cellH - 52) / 2;
+        const firstLineY = areaCenterY - ((fitted.lines.length - 1) * lineH) / 2;
+        fitted.lines.forEach((ln, idx) => {
+          ctx.fillText(ln, x + cellW / 2, firstLineY + idx * lineH);
+        });
+      } else if (isClosed) {
+        // Closed day: beige / light brown cell
+        ctx.fillStyle = '#EADBC8';
+        drawRoundedRect(ctx, x, y, cellW, cellH, 16);
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+
+        ctx.fillStyle = '#6E5038';
+        ctx.font = '700 30px "Noto Sans JP", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(String(dayNum), x + 12, y + 10);
+
+        ctx.fillStyle = '#805E43';
+        ctx.font = '700 20px "Noto Sans JP", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('定休日', x + cellW / 2, y + cellH * 0.67);
+      } else {
+        // Regular open day: white rounded cell
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+        drawRoundedRect(ctx, x, y, cellW, cellH, 16);
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+
+        ctx.fillStyle = '#241E1C';
+        ctx.font = '700 32px "Noto Sans JP", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(String(dayNum), x + 12, y + 10);
+      }
+      ctx.restore();
+    }
+  }
+
+  // 6. Bottom-right speech bubble (pink-to-yellow gradient, handwritten font, + "ヒロコ")
+  const bubbleText = (state.bubbleText || '').trim();
+  if (bubbleText) {
+    const bx = 300;
+    const by = 1134;
+    const bw = TYPE_A_WIDTH - 44 - bx; // 736px
+    const bh = 176;
+
+    ctx.save();
+    // Bubble gradient
+    const bg = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+    bg.addColorStop(0, '#FFE0E9');
+    bg.addColorStop(1, '#FFF4B8');
+
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.22)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 4;
+    ctx.fillStyle = bg;
+    drawRoundedRect(ctx, bx, by, bw, bh, 34);
+    ctx.fill();
+
+    // Subtle border around rounded rect first
+    ctx.shadowColor = 'transparent';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    drawRoundedRect(ctx, bx, by, bw, bh, 34);
+    ctx.stroke();
+
+    // Cute speech bubble pointer tail on left edge (drawn cleanly over border edge)
+    ctx.fillStyle = '#FFE0E9';
+    ctx.beginPath();
+    ctx.moveTo(bx + 18, by + 56);
+    ctx.lineTo(bx - 24, by + 44);
+    ctx.lineTo(bx + 12, by + 92);
+    ctx.closePath();
+    ctx.fill();
+
+    // Handwritten message (auto-fit within 2 lines)
+    const maxBubbleTextW = bw - 64;
+    const fitted = fitTextToBox(
+      ctx,
+      bubbleText,
+      maxBubbleTextW,
+      2,
+      30,
+      19,
+      '400 {size}px "Yomogi", "Klee One", sans-serif'
+    );
+    ctx.font = `400 ${fitted.fontSize}px "Yomogi", "Klee One", sans-serif`;
+    ctx.fillStyle = '#3B2320';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+
+    const lineH = fitted.fontSize * 1.38;
+    const totalTextH = fitted.lines.length * lineH;
+    const startTextY = by + (bh - 34 - totalTextH) / 2 + 6;
+    fitted.lines.forEach((ln, idx) => {
+      ctx.fillText(ln, bx + 32, startTextY + idx * lineH);
+    });
+
+    // Signature "ヒロコ" in bottom-right of speech bubble
+    ctx.font = '400 25px "Yomogi", "Klee One", sans-serif';
+    ctx.fillStyle = '#8B2635';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('ヒロコ', bx + bw - 30, by + bh - 16);
+    ctx.restore();
+  }
+}

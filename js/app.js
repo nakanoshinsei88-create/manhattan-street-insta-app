@@ -14,7 +14,7 @@ import {
   loadInstallGuideDismissed,
   saveInstallGuideDismissed,
   DEFAULT_SETTINGS
-} from './store.js?v=v7';
+} from './store.js?v=v8';
 import {
   ENGLISH_MONTHS,
   getJapaneseHolidaysForYear,
@@ -24,8 +24,8 @@ import {
   formatMonthDayJP,
   getNextMonthYearMonth,
   getTodayDateKey
-} from './holidays.js?v=v7';
-import { SEASONAL_META } from './backgrounds.js?v=v7';
+} from './holidays.js?v=v8';
+import { SEASONAL_META } from './backgrounds.js?v=v8';
 import {
   generateCaptionTypeA,
   generateCaptionTypeB,
@@ -33,12 +33,12 @@ import {
   generateCaptionTypeD,
   generateCaptionTypeE,
   generateGeminiPrompt
-} from './captions.js?v=v7';
-import { renderCalendarCanvas } from './canvas-a.js?v=v7';
-import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js?v=v7';
-import { renderNoticeCanvas } from './canvas-c.js?v=v7';
-import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js?v=v7';
-import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js?v=v7';
+} from './captions.js?v=v8';
+import { renderCalendarCanvas } from './canvas-a.js?v=v8';
+import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js?v=v8';
+import { renderNoticeCanvas } from './canvas-c.js?v=v8';
+import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js?v=v8';
+import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js?v=v8';
 
 // ==================== App State ====================
 
@@ -1525,7 +1525,7 @@ async function renderStepD4() {
   hideMessage($('d-save-feedback'));
   configurePrimarySaveUI('d-save-image', 'd-save-hint');
   const canvas = $('canvas-d');
-  await renderDrinkPhotoCanvas(canvas, stateD.photo, stateD, true);
+  await renderDrinkPhotoCanvas(canvas, stateD.photo, stateD, true, settings);
   const filename = buildDrinkFilename(todayKey);
   await syncPreviewImageAndCache('D', canvas, 'preview-img-d', filename, 'image/jpeg', 0.92);
   renderAfterSaveGuide('d-next-steps', {

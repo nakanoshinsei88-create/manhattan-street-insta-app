@@ -23,9 +23,11 @@ export async function ensureCanvasFonts() {
 
   const fontSpecs = [
     '700 64px "Dancing Script"',
+    '600 24px "Playfair Display"',
     '700 44px "Playfair Display"',
     '700 32px "Noto Sans JP"',
     '500 32px "Shippori Mincho"',
+    '700 56px "Shippori Mincho"',
     '400 28px "Yomogi"'
   ];
   const loads = fontSpecs.map((spec) => {

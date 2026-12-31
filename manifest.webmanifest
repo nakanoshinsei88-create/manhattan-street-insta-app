@@ -1,0 +1,25 @@
+{
+  "name": "マンハッタンストリート 投稿づくり",
+  "short_name": "マンハッタン投稿",
+  "description": "鹿児島・天文館のバー「マンハッタンストリート」のInstagram投稿用画像・文章作成アプリ",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FAF6F0",
+  "theme_color": "#8B2635",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

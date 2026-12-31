@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#8B2635">
+  <meta name="description" content="鹿児島・天文館のバー「マンハッタンストリート」のInstagram投稿用の画像と文章をかんたんに作れるアプリです。">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="マンハッタン投稿">
+  <title>マンハッタンストリート 投稿づくり</title>
+
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Great+Vibes&family=Noto+Sans+JP:wght@400;500;700&family=Playfair+Display:wght@600;700&family=Shippori+Mincho:wght@500;700&family=Yomogi&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="header-brand">
+        <button type="button" id="btn-home-logo" class="brand-btn" aria-label="最初の画面にもどる">
+          <span class="brand-en" id="header-store-en">Manhattan Street</span>
+          <span class="brand-jp" id="header-store-jp">マンハッタンストリート 投稿づくり</span>
+        </button>
+      </div>
+      <button type="button" id="btn-open-settings" class="btn-header-settings" aria-label="お店の設定をひらく">
+        設定
+      </button>
+    </header>
+
+    <main id="app-main" class="app-main">
+      <!-- ==================== HOME VIEW ==================== -->
+      <section id="view-home" class="view is-active" aria-labelledby="home-title">
+        <div id="draft-banner" class="notice-card is-hidden" role="region" aria-label="途中の作業">
+          <p class="notice-title">前回のつづきが残っています</p>
+          <p class="notice-text" id="draft-summary"></p>
+          <div class="btn-stack-sm">
+            <button type="button" id="btn-resume-draft" class="btn btn-primary">つづきから開く</button>
+            <button type="button" id="btn-discard-draft" class="btn btn-secondary">新しく作りなおす</button>
+          </div>
+        </div>
+
+        <div class="hero-intro">
+          <h1 id="home-title" class="page-title">作りたいものを<br>1つえらんでください</h1>
+          <p class="page-lead">案内にそって進めるだけで、投稿用の写真と文章ができあがります。</p>
+        </div>
+
+        <div class="home-choices">
+          <button type="button" class="choice-card" data-start-type="A">
+            <span class="choice-badge">縦長の写真</span>
+            <span class="choice-title">毎月の営業カレンダー</span>
+            <span class="choice-desc">お休みやイベントの予定が入ったカレンダーを作ります</span>
+            <span class="choice-arrow" aria-hidden="true">これを作る →</span>
+          </button>
+
+          <button type="button" class="choice-card" data-start-type="B">
+            <span class="choice-badge">正方形の写真</span>
+            <span class="choice-title">イベントの写真投稿</span>
+            <span class="choice-desc">ワイン会や日本酒会の写真に、日付と名前を入れます</span>
+            <span class="choice-arrow" aria-hidden="true">これを作る →</span>
+          </button>
+
+          <button type="button" class="choice-card" data-start-type="C">
+            <span class="choice-badge">縦長の写真</span>
+            <span class="choice-title">お休み・お知らせ</span>
+            <span class="choice-desc">臨時休業や大切なお知らせの案内画像を作ります</span>
+            <span class="choice-arrow" aria-hidden="true">これを作る →</span>
+          </button>
+        </div>
+
+        <div class="home-store-box">
+          <p class="store-box-title">現在のお店の情報</p>
+          <p id="home-store-summary" class="store-box-text"></p>
+        </div>
+      </section>
+
+      <!-- ==================== TYPE A: CALENDAR WIZARD ==================== -->
+      <section id="view-type-a" class="view" aria-labelledby="a-step-heading">
+        <div class="step-header">
+          <div class="step-meta">
+            <span class="step-type-label">毎月の営業カレンダー</span>
+            <span class="step-count" id="a-step-count">ステップ 1 / 5</span>
+          </div>
+          <div class="step-bar" aria-hidden="true">
+            <div class="step-bar-fill" id="a-step-bar"></div>
+          </div>
+          <h2 id="a-step-heading" class="step-title">いつのカレンダーにしますか？</h2>
+        </div>
+
+        <!-- Step A1: Target Year & Month -->
+        <div class="step-panel" data-a-step="1">
+          <div class="card">
+            <p class="field-help">最初は、自動で「来月」がえらばれています。</p>
+            <div class="month-picker">
+              <button type="button" id="a-prev-month" class="btn btn-secondary btn-month-nav" aria-label="前の月へ">◀ 前の月</button>
+              <div class="month-display" id="a-month-display" aria-live="polite">2027年 1月</div>
+              <button type="button" id="a-next-month" class="btn btn-secondary btn-month-nav" aria-label="次の月へ">次の月 ▶</button>
+            </div>
+          </div>
+          <div class="card">
+            <p class="field-label">自動で入るお休み（定休日）</p>
+            <p class="field-help" id="a-auto-holiday-summary"></p>
+          </div>
+        </div>
+
+        <!-- Step A2: Background & Top Display -->
+        <div class="step-panel" data-a-step="2">
+          <div class="card">
+            <p class="field-label">背景の季節をえらぶ</p>
+            <p class="field-help">月に合わせた季節の絵をえらぶか、スマホの写真が使えます。</p>
+            <div id="a-preset-grid" class="preset-grid" role="radiogroup" aria-label="季節の背景"></div>
+
+            <div class="upload-box">
+              <label for="a-bg-file" class="btn btn-secondary btn-file-label">
+                スマホの写真を使う
+              </label>
+              <input type="file" id="a-bg-file" class="sr-only" accept="image/*">
+              <button type="button" id="a-clear-custom-bg" class="btn btn-text is-hidden">スマホの写真をはずす</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <p class="field-label">上の店名（Manhattan Street）の文字色</p>
+            <div class="toggle-pair">
+              <button type="button" class="toggle-btn" id="a-logo-white" data-logo-color="white">白色</button>
+              <button type="button" class="toggle-btn" id="a-logo-yellow" data-logo-color="yellow">黄色</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <p class="field-label">右上の「営業時間」の表示</p>
+            <div class="toggle-pair">
+              <button type="button" class="toggle-btn" id="a-hours-on" data-hours-pill="on">表示する</button>
+              <button type="button" class="toggle-btn" id="a-hours-off" data-hours-pill="off">表示しない</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step A3: Closed Days, Events & Special Days -->
+        <div class="step-panel" data-a-step="3">
+          <div class="card">
+            <p class="field-label">カレンダーの日付をタップして予定を入れます</p>
+            <div class="cal-legend">
+              <span class="legend-item"><i class="swatch swatch-open"></i>営業日</span>
+              <span class="legend-item"><i class="swatch swatch-closed"></i>定休日</span>
+              <span class="legend-item"><i class="swatch swatch-event"></i>イベント</span>
+              <span class="legend-item"><i class="swatch swatch-special"></i>特別な日</span>
+            </div>
+            <div id="a-editor-calendar" class="editor-calendar" role="grid" aria-label="予定を入れるカレンダー"></div>
+          </div>
+
+          <div id="a-day-editor-card" class="card highlight-card is-hidden">
+            <h3 class="sub-heading" id="a-selected-day-title">1月1日の設定</h3>
+            <p class="field-help" id="a-selected-day-status"></p>
+
+            <div class="editor-section">
+              <button type="button" id="a-toggle-closed-btn" class="btn btn-secondary">
+                定休日と営業日をきりかえる
+              </button>
+            </div>
+
+            <div class="editor-section">
+              <p class="field-label">イベントを入れる</p>
+              <div id="a-quick-event-btns" class="chip-grid"></div>
+              <div class="inline-add-row">
+                <input type="text" id="a-custom-event-input" class="text-input" placeholder="その他のイベント名" maxlength="16">
+                <button type="button" id="a-save-custom-event" class="btn btn-primary btn-compact">入れる</button>
+              </div>
+            </div>
+
+            <div class="editor-section">
+              <p class="field-label">特別な日を入れる（貸切・臨時休業など）</p>
+              <div class="chip-grid">
+                <button type="button" class="chip-btn" data-special-preset="臨時休業">臨時休業</button>
+                <button type="button" class="chip-btn" data-special-preset="貸切営業">貸切営業</button>
+                <button type="button" class="chip-btn" data-special-preset="開店記念日">開店記念日</button>
+              </div>
+              <div class="inline-add-row">
+                <input type="text" id="a-custom-special-input" class="text-input" placeholder="その他の文言" maxlength="16">
+                <button type="button" id="a-save-custom-special" class="btn btn-primary btn-compact">入れる</button>
+              </div>
+            </div>
+
+            <div class="editor-section">
+              <button type="button" id="a-clear-day-items" class="btn btn-danger-outline">
+                この日のイベント・特別な日を消す
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <p class="field-label">今入れている予定の一覧</p>
+            <div id="a-registered-list" class="registered-list"></div>
+          </div>
+        </div>
+
+        <!-- Step A4: Speech Bubble Message -->
+        <div class="step-panel" data-a-step="4">
+          <div class="card">
+            <p class="field-label">右下の吹き出しメッセージ（ヒロコ）</p>
+            <p class="field-help">見本からえらぶか、好きな言葉に書きかえられます。最後に自動で「ヒロコ」と入ります。</p>
+            <div id="a-bubble-presets" class="preset-list"></div>
+            <label for="a-bubble-input" class="field-label mt-md">吹き出しの文章（2行まで）</label>
+            <textarea id="a-bubble-input" class="textarea-input" rows="2" maxlength="46" placeholder="例：今月も美味しいお酒をご用意しています♪"></textarea>
+            <p class="char-hint" id="a-bubble-hint">文字数に合わせて、画像の中でちょうど良い大きさに調整されます。</p>
+          </div>
+        </div>
+
+        <!-- Step A5: Preview, Save & Captions -->
+        <div class="step-panel" data-a-step="5">
+          <div class="card preview-card">
+            <p class="field-label">できあがり確認</p>
+            <div class="canvas-frame ratio-4-5">
+              <canvas id="canvas-a" aria-label="できあがった月間営業カレンダー画像"></canvas>
+            </div>
+            <button type="button" id="a-save-image" class="btn btn-save mt-md">
+              この写真をスマホに保存する
+            </button>
+            <p id="a-save-feedback" class="feedback-msg is-hidden" role="status"></p>
+          </div>
+
+          <div id="a-caption-area" class="caption-area"></div>
+        </div>
+
+        <div class="wizard-nav">
+          <button type="button" id="a-btn-back" class="btn btn-secondary">もどる</button>
+          <button type="button" id="a-btn-next" class="btn btn-primary">つぎへ</button>
+        </div>
+      </section>
+
+      <!-- ==================== TYPE B: EVENT PHOTO WIZARD ==================== -->
+      <section id="view-type-b" class="view" aria-labelledby="b-step-heading">
+        <div class="step-header">
+          <div class="step-meta">
+            <span class="step-type-label">イベントの写真投稿</span>
+            <span class="step-count" id="b-step-count">ステップ 1 / 4</span>
+          </div>
+          <div class="step-bar" aria-hidden="true">
+            <div class="step-bar-fill" id="b-step-bar"></div>
+          </div>
+          <h2 id="b-step-heading" class="step-title">写真をえらんでください</h2>
+        </div>
+
+        <!-- Step B1: Photos & Framing -->
+        <div class="step-panel" data-b-step="1">
+          <div class="notice-card warm-caution">
+            <p class="notice-title">大切なおねがい</p>
+            <p class="notice-text">お客様の顔が写っている場合は、Instagramに載せてよいか確認してくださいね。</p>
+          </div>
+
+          <div class="card">
+            <label for="b-photo-files" class="btn btn-primary btn-file-label">
+              スマホから写真をえらぶ（何枚でも可）
+            </label>
+            <input type="file" id="b-photo-files" class="sr-only" accept="image/*" multiple>
+            <p class="field-help mt-sm" id="b-photo-count-text">まだ写真がえらばれていません。</p>
+
+            <div id="b-thumb-strip" class="thumb-strip"></div>
+          </div>
+
+          <div id="b-crop-card" class="card is-hidden">
+            <p class="field-label">うつり方のちょうせい（指で動かせます）</p>
+            <p class="field-help">正方形のわくの中を、指やマウスでゆっくり動かして位置を合わせられます。</p>
+            <div id="b-crop-stage" class="crop-stage" aria-label="写真の位置調整エリア">
+              <canvas id="b-crop-canvas"></canvas>
+            </div>
+            <div class="crop-controls">
+              <button type="button" id="b-zoom-out" class="btn btn-secondary btn-compact">少し引く</button>
+              <button type="button" id="b-crop-reset" class="btn btn-secondary btn-compact">もとに戻す</button>
+              <button type="button" id="b-zoom-in" class="btn btn-secondary btn-compact">少し寄る</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step B2: Date, Event Name & Label Settings -->
+        <div class="step-panel" data-b-step="2">
+          <div class="card">
+            <label for="b-event-date" class="field-label">開催した日</label>
+            <input type="date" id="b-event-date" class="text-input">
+            <p class="field-help mt-sm">写真に入る表示：<strong id="b-date-preview"></strong></p>
+          </div>
+
+          <div class="card">
+            <p class="field-label">イベントの名前</p>
+            <div id="b-event-choices" class="choice-pills"></div>
+            <div id="b-custom-event-wrap" class="mt-sm is-hidden">
+              <label for="b-custom-event-name" class="field-label">イベント名を入力</label>
+              <input type="text" id="b-custom-event-name" class="text-input" placeholder="例：ボジョレー解禁パーティー" maxlength="20">
+            </div>
+          </div>
+
+          <div class="card">
+            <p class="field-label">黒いラベルを置く場所</p>
+            <div class="toggle-pair">
+              <button type="button" class="toggle-btn" id="b-pos-right" data-b-pos="top-right">右上（おすすめ）</button>
+              <button type="button" class="toggle-btn" id="b-pos-left" data-b-pos="top-left">左上</button>
+            </div>
+
+            <div id="b-apply-scope-wrap" class="mt-md is-hidden">
+              <p class="field-label">複数枚あるときのラベル</p>
+              <div class="toggle-pair">
+                <button type="button" class="toggle-btn" id="b-scope-all" data-b-scope="all">すべての写真に付ける</button>
+                <button type="button" class="toggle-btn" id="b-scope-first" data-b-scope="first">1枚目だけに付ける</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step B3: Optional Notes for Caption -->
+        <div class="step-panel" data-b-step="3">
+          <div class="card">
+            <p class="field-help">ここは「文章」を作るときに使うメモです。書かなくても「つぎへ」で進めます。</p>
+
+            <label for="b-next-date" class="field-label mt-sm">次回の開催予定日（わかれば）</label>
+            <div class="inline-add-row">
+              <input type="date" id="b-next-date" class="text-input">
+              <button type="button" id="b-clear-next-date" class="btn btn-secondary btn-compact">消す</button>
+            </div>
+
+            <label for="b-memo" class="field-label mt-md">当日のひとことメモ・お酒の銘柄など</label>
+            <textarea id="b-memo" class="textarea-input" rows="3" placeholder="例：イタリアの赤ワインが好評で、笑顔あふれる夜になりました。"></textarea>
+          </div>
+        </div>
+
+        <!-- Step B4: Preview, Save & Captions -->
+        <div class="step-panel" data-b-step="4">
+          <div class="card preview-card">
+            <p class="field-label">できあがり確認</p>
+            <div id="b-result-pager" class="result-pager is-hidden">
+              <button type="button" id="b-res-prev" class="btn btn-secondary btn-compact">◀ まえ</button>
+              <span id="b-res-counter" class="pager-count">1 / 1</span>
+              <button type="button" id="b-res-next" class="btn btn-secondary btn-compact">つぎ ▶</button>
+            </div>
+            <div class="canvas-frame ratio-1-1">
+              <canvas id="canvas-b" aria-label="できあがったイベント写真"></canvas>
+            </div>
+            <button type="button" id="b-save-current" class="btn btn-save mt-md">
+              この写真をスマホに保存する
+            </button>
+            <button type="button" id="b-save-all" class="btn btn-secondary mt-sm is-hidden">
+              すべての写真を順番に保存する
+            </button>
+            <p id="b-save-feedback" class="feedback-msg is-hidden" role="status"></p>
+          </div>
+
+          <div id="b-caption-area" class="caption-area"></div>
+        </div>
+
+        <div class="wizard-nav">
+          <button type="button" id="b-btn-back" class="btn btn-secondary">もどる</button>
+          <button type="button" id="b-btn-next" class="btn btn-primary">つぎへ</button>
+        </div>
+      </section>
+
+      <!-- ==================== TYPE C: NOTICE WIZARD ==================== -->
+      <section id="view-type-c" class="view" aria-labelledby="c-step-heading">
+        <div class="step-header">
+          <div class="step-meta">
+            <span class="step-type-label">お休み・お知らせ</span>
+            <span class="step-count" id="c-step-count">ステップ 1 / 3</span>
+          </div>
+          <div class="step-bar" aria-hidden="true">
+            <div class="step-bar-fill" id="c-step-bar"></div>
+          </div>
+          <h2 id="c-step-heading" class="step-title">お知らせの種類をえらぶ</h2>
+        </div>
+
+        <!-- Step C1: Notice Kind & Title -->
+        <div class="step-panel" data-c-step="1">
+          <div class="card">
+            <p class="field-label">お知らせの種類</p>
+            <div class="choice-pills">
+              <button type="button" class="pill-btn" data-c-kind="臨時休業">臨時休業</button>
+              <button type="button" class="pill-btn" data-c-kind="大切なお知らせ">大切なお知らせ</button>
+              <button type="button" class="pill-btn" data-c-kind="その他">その他</button>
+            </div>
+
+            <label for="c-title" class="field-label mt-md">画像に大きく載るタイトル</label>
+            <input type="text" id="c-title" class="text-input" value="臨時休業のお知らせ" maxlength="24">
+          </div>
+
+          <div id="c-illustration-notice" class="notice-card is-hidden">
+            <p class="notice-title">女性のイラストについて</p>
+            <p class="notice-text">右下に載せる女性イラストが未登録のため、仮の絵を表示します。「設定」画面からイラスト画像を登録できます。</p>
+            <button type="button" id="c-goto-settings" class="btn btn-secondary mt-sm">設定画面でイラストを登録する</button>
+          </div>
+        </div>
+
+        <!-- Step C2: Dates & Body Text -->
+        <div class="step-panel" data-c-step="2">
+          <div class="card">
+            <label for="c-start-date" class="field-label">はじまりの日（または1日だけの日）</label>
+            <input type="date" id="c-start-date" class="text-input">
+
+            <label for="c-end-date" class="field-label mt-md">おわりの日（1日だけのときは同じ日か空欄）</label>
+            <div class="inline-add-row">
+              <input type="date" id="c-end-date" class="text-input">
+              <button type="button" id="c-clear-end-date" class="btn btn-secondary btn-compact">空欄</button>
+            </div>
+
+            <label for="c-resume-date" class="field-label mt-md">営業を再開する日（書かなくてもOK）</label>
+            <div class="inline-add-row">
+              <input type="date" id="c-resume-date" class="text-input">
+              <button type="button" id="c-clear-resume-date" class="btn btn-secondary btn-compact">空欄</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <p class="field-label">画像に載せる文章（2〜4行くらい）</p>
+            <div class="chip-grid mb-sm">
+              <button type="button" class="chip-btn" id="c-preset-below">「詳細は、下の文章をご覧ください」を入れる</button>
+              <button type="button" class="chip-btn" id="c-preset-apology">ていねいなお詫び文を入れる</button>
+            </div>
+            <textarea id="c-body" class="textarea-input" rows="4" maxlength="140" placeholder="例：誠に勝手ながら、上記の日程でお休みをいただきます。"></textarea>
+          </div>
+        </div>
+
+        <!-- Step C3: Preview, Save & Captions -->
+        <div class="step-panel" data-c-step="3">
+          <div class="card preview-card">
+            <p class="field-label">できあがり確認</p>
+            <div class="canvas-frame ratio-4-5">
+              <canvas id="canvas-c" aria-label="できあがったお知らせ画像"></canvas>
+            </div>
+            <button type="button" id="c-save-image" class="btn btn-save mt-md">
+              この写真をスマホに保存する
+            </button>
+            <p id="c-save-feedback" class="feedback-msg is-hidden" role="status"></p>
+          </div>
+
+          <div id="c-caption-area" class="caption-area"></div>
+        </div>
+
+        <div class="wizard-nav">
+          <button type="button" id="c-btn-back" class="btn btn-secondary">もどる</button>
+          <button type="button" id="c-btn-next" class="btn btn-primary">つぎへ</button>
+        </div>
+      </section>
+
+      <!-- ==================== SETTINGS VIEW ==================== -->
+      <section id="view-settings" class="view" aria-labelledby="settings-title">
+        <div class="step-header">
+          <h2 id="settings-title" class="step-title">お店の設定</h2>
+          <p class="page-lead">変更した内容は、このスマホに自動で保存されます。</p>
+        </div>
+
+        <form id="settings-form" class="settings-form" novalidate>
+          <div class="card">
+            <label for="set-store-en" class="field-label">お店の名前（英語）</label>
+            <input type="text" id="set-store-en" class="text-input" required>
+
+            <label for="set-store-jp" class="field-label mt-md">お店の名前（日本語）</label>
+            <input type="text" id="set-store-jp" class="text-input" required>
+
+            <label for="set-hours" class="field-label mt-md">営業時間</label>
+            <input type="text" id="set-hours" class="text-input" required>
+
+            <label for="set-closed" class="field-label mt-md">定休日の書き方</label>
+            <input type="text" id="set-closed" class="text-input" required>
+
+            <label for="set-address" class="field-label mt-md">住所</label>
+            <input type="text" id="set-address" class="text-input" required>
+
+            <label for="set-phone" class="field-label mt-md">電話番号</label>
+            <input type="tel" id="set-phone" class="text-input" required>
+          </div>
+
+          <div class="card">
+            <label for="set-gem-url" class="field-label">専用のGeminiページ（URL・お持ちの方だけ）</label>
+            <p class="field-help">空欄のままでも、普通のGeminiがひらいて使えます。</p>
+            <input type="url" id="set-gem-url" class="text-input" placeholder="https://gemini.google.com/gem/...">
+          </div>
+
+          <div class="card">
+            <p class="field-label">「お休み・お知らせ」に載せる女性イラスト</p>
+            <p class="field-help">赤毛・黒ドレスの女性イラスト画像をスマホから登録できます（透明な背景のPNG画像がおすすめです）。</p>
+            <div id="set-ill-preview-wrap" class="ill-preview-wrap is-hidden">
+              <img id="set-ill-preview" alt="登録中の女性イラスト">
+            </div>
+            <label for="set-ill-file" class="btn btn-secondary btn-file-label mt-sm">
+              イラスト画像をえらんで登録する
+            </label>
+            <input type="file" id="set-ill-file" class="sr-only" accept="image/*">
+            <button type="button" id="set-ill-clear" class="btn btn-danger-outline mt-sm is-hidden">
+              登録したイラストを消す
+            </button>
+          </div>
+
+          <div class="btn-stack">
+            <button type="submit" class="btn btn-save">この設定を保存する</button>
+            <button type="button" id="btn-reset-settings" class="btn btn-danger-outline">最初の設定にもどす</button>
+            <button type="button" id="btn-close-settings" class="btn btn-secondary">最初の画面にもどる</button>
+          </div>
+          <p id="settings-feedback" class="feedback-msg is-hidden" role="status"></p>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- Accessible Confirmation Modal -->
+  <dialog id="confirm-dialog" class="app-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <div class="dialog-box">
+      <h3 id="confirm-title" class="dialog-title">確認</h3>
+      <p id="confirm-message" class="dialog-message"></p>
+      <div class="dialog-actions">
+        <button type="button" id="confirm-ok" class="btn btn-primary">はい</button>
+        <button type="button" id="confirm-cancel" class="btn btn-secondary">やめる</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

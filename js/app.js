@@ -1,0 +1,1511 @@
+// Main application controller for Manhattan Street Instagram Post Creator
+
+import {
+  loadSettings,
+  saveSettings,
+  resetSettings,
+  loadWomanIllustration,
+  saveWomanIllustration,
+  loadDraft,
+  saveDraft,
+  clearDraft,
+  compressImageFile,
+  DEFAULT_SETTINGS
+} from './store.js';
+import {
+  ENGLISH_MONTHS,
+  getJapaneseHolidaysForYear,
+  getDefaultClosedInfo,
+  toDateKey,
+  formatDotDateJP,
+  formatMonthDayJP,
+  getNextMonthYearMonth,
+  getTodayDateKey
+} from './holidays.js';
+import { SEASONAL_META } from './backgrounds.js';
+import {
+  generateCaptionTypeA,
+  generateCaptionTypeB,
+  generateCaptionTypeC,
+  generateGeminiPrompt
+} from './captions.js';
+import { renderCalendarCanvas } from './canvas-a.js';
+import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js';
+import { renderNoticeCanvas } from './canvas-c.js';
+
+// ==================== App State ====================
+
+let settings = loadSettings();
+let womanIllustration = loadWomanIllustration();
+
+const nextMonth = getNextMonthYearMonth();
+const todayKey = getTodayDateKey();
+
+function createInitialTypeA(ym = nextMonth) {
+  const meta = SEASONAL_META[ym.month] || SEASONAL_META[1];
+  return {
+    step: 1,
+    year: ym.year,
+    month: ym.month,
+    presetMonth: ym.month,
+    bgMode: 'preset',
+    customBgDataUrl: '',
+    logoColor: meta.suggestedLogoColor || 'white',
+    showHoursPill: true,
+    closedOverrides: {},
+    events: {},
+    specialDays: {},
+    selectedDayKey: '',
+    bubbleText: meta.bubbles[0],
+    bubbleEdited: false,
+    captionDraft: ''
+  };
+}
+
+function createInitialTypeB() {
+  return {
+    step: 1,
+    photos: [], // [{ id, dataUrl, offsetX, offsetY, zoom }]
+    activePhotoIndex: 0,
+    resultIndex: 0,
+    eventDate: todayKey,
+    eventChoice: 'ワイン会',
+    eventName: 'ワイン会',
+    labelPosition: 'top-right',
+    applyScope: 'all',
+    nextDate: '',
+    memo: '',
+    captionDraft: ''
+  };
+}
+
+function createInitialTypeC() {
+  return {
+    step: 1,
+    noticeKind: '臨時休業',
+    title: '臨時休業のお知らせ',
+    startDate: todayKey,
+    endDate: '',
+    resumeDate: '',
+    body: '誠に勝手ながら、上記の日程でお休みをいただきます。',
+    captionDraft: ''
+  };
+}
+
+let currentView = 'home'; // 'home' | 'A' | 'B' | 'C' | 'settings'
+let stateA = createInitialTypeA();
+let stateB = createInitialTypeB();
+let stateC = createInitialTypeC();
+
+// ==================== DOM Helpers ====================
+
+const $ = (id) => document.getElementById(id);
+
+function showConfirmDialog({ title = '確認', message, okText = 'はい', cancelText = 'やめる', hideCancel = false }) {
+  return new Promise((resolve) => {
+    const dialog = $('confirm-dialog');
+    $('confirm-title').textContent = title;
+    $('confirm-message').textContent = message;
+    const okBtn = $('confirm-ok');
+    const cancelBtn = $('confirm-cancel');
+    okBtn.textContent = okText;
+    cancelBtn.textContent = cancelText;
+    cancelBtn.classList.toggle('is-hidden', hideCancel);
+
+    const cleanup = (result) => {
+      okBtn.removeEventListener('click', onOk);
+      cancelBtn.removeEventListener('click', onCancel);
+      dialog.removeEventListener('cancel', onDialogCancel);
+      if (dialog.open) dialog.close();
+      resolve(result);
+    };
+
+    const onOk = () => cleanup(true);
+    const onCancel = () => cleanup(false);
+    const onDialogCancel = (e) => {
+      e.preventDefault();
+      cleanup(false);
+    };
+
+    okBtn.addEventListener('click', onOk);
+    cancelBtn.addEventListener('click', onCancel);
+    dialog.addEventListener('cancel', onDialogCancel);
+    dialog.showModal();
+  });
+}
+
+function showMessage(el, text) {
+  el.textContent = text;
+  el.classList.remove('is-hidden');
+}
+
+function hideMessage(el) {
+  el.textContent = '';
+  el.classList.add('is-hidden');
+}
+
+function copyTextToClipboard(text) {
+  let synced = false;
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    synced = document.execCommand('copy');
+    document.body.removeChild(ta);
+  } catch {
+    synced = false;
+  }
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).catch(() => {});
+    return true;
+  }
+  return synced;
+}
+
+function downloadCanvasImage(canvas, filename, mimeType = 'image/png', quality = 0.92) {
+  return new Promise((resolve) => {
+    const triggerDownload = (href) => {
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    };
+
+    if (canvas.toBlob) {
+      canvas.toBlob((blob) => {
+        if (blob) {
+          const url = URL.createObjectURL(blob);
+          triggerDownload(url);
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          resolve(true);
+        } else {
+          triggerDownload(canvas.toDataURL(mimeType, quality));
+          resolve(true);
+        }
+      }, mimeType, quality);
+    } else {
+      triggerDownload(canvas.toDataURL(mimeType, quality));
+      resolve(true);
+    }
+  });
+}
+
+function persistCurrentDraft() {
+  if (currentView === 'A') {
+    saveDraft({ type: 'A', typeA: stateA });
+  } else if (currentView === 'B') {
+    saveDraft({ type: 'B', typeB: stateB });
+  } else if (currentView === 'C') {
+    saveDraft({ type: 'C', typeC: stateC });
+  }
+}
+
+// ==================== View Navigation ====================
+
+function switchView(viewName) {
+  currentView = viewName;
+  const map = {
+    home: 'view-home',
+    A: 'view-type-a',
+    B: 'view-type-b',
+    C: 'view-type-c',
+    settings: 'view-settings'
+  };
+
+  Object.values(map).forEach((id) => {
+    $(id).classList.remove('is-active');
+  });
+  $(map[viewName]).classList.add('is-active');
+  window.scrollTo({ top: 0, behavior: 'instant' });
+
+  if (viewName === 'home') {
+    refreshHomeView();
+  } else if (viewName === 'A') {
+    renderTypeAView();
+  } else if (viewName === 'B') {
+    renderTypeBView();
+  } else if (viewName === 'C') {
+    renderTypeCView();
+  } else if (viewName === 'settings') {
+    renderSettingsView();
+  }
+}
+
+function refreshHeaderAndStoreSummary() {
+  $('header-store-en').textContent = settings.storeNameEn;
+  $('header-store-jp').textContent = `${settings.storeNameJp} 投稿づくり`;
+  $('home-store-summary').textContent =
+    `${settings.storeNameJp}（${settings.storeNameEn}）\n` +
+    `営業時間：${settings.hours} ／ 定休日：${settings.closedDaysText}\n` +
+    `住所：${settings.address} ／ 電話：${settings.phone}`;
+  $('home-store-summary').style.whiteSpace = 'pre-line';
+}
+
+function refreshHomeView() {
+  refreshHeaderAndStoreSummary();
+  const draft = loadDraft();
+  const banner = $('draft-banner');
+  if (!draft) {
+    banner.classList.add('is-hidden');
+    return;
+  }
+  const typeNames = {
+    A: '毎月の営業カレンダー',
+    B: 'イベントの写真投稿',
+    C: 'お休み・お知らせ'
+  };
+  const dt = draft.updatedAt ? new Date(draft.updatedAt) : null;
+  const timeStr = dt
+    ? `${dt.getMonth() + 1}月${dt.getDate()}日 ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`
+    : '';
+  $('draft-summary').textContent = `種類：${typeNames[draft.type] || '投稿'}${timeStr ? `（${timeStr} 保存）` : ''}`;
+  banner.classList.remove('is-hidden');
+}
+
+// ==================== Shared Caption + Gemini Section ====================
+
+function renderCaptionWidget(containerId, type, getStateFn, getAutoCaptionFn) {
+  const container = $(containerId);
+  const state = getStateFn();
+  if (!state.captionDraft) {
+    state.captionDraft = getAutoCaptionFn(state, settings);
+  }
+  const geminiPrompt = generateGeminiPrompt(type, state, settings);
+  const geminiUrl = (settings.gemUrl && settings.gemUrl.trim()) || 'https://gemini.google.com/app';
+
+  container.innerHTML = '';
+
+  // Method 2: Gemini (Recommended)
+  const geminiCard = document.createElement('div');
+  geminiCard.className = 'card gemini-card';
+  geminiCard.innerHTML = `
+    <p class="field-label">方法2：Geminiに自然な文章を作ってもらう（おすすめ）</p>
+    <p class="field-help">入力した内容とお店のルールをまとめてコピーし、Geminiをひらきます。</p>
+    <button type="button" class="btn btn-gemini js-open-gemini">指示文をコピーしてGeminiを開く</button>
+    <div class="gemini-guide-box is-hidden js-gemini-guide" role="status">
+      コピーしました！開いたGeminiの画面で「貼り付け（ペースト）」して、先ほど保存した写真を添付して送信してください。
+      <div class="mt-sm">
+        <a href="${escapeAttr(geminiUrl)}" target="_blank" rel="noopener" class="btn btn-secondary">Geminiが自動で開かないときはここを押す</a>
+      </div>
+    </div>
+    <details class="prompt-details">
+      <summary>コピーされる指示文を確認する</summary>
+      <pre class="prompt-preview js-prompt-preview"></pre>
+    </details>
+  `;
+  geminiCard.querySelector('.js-prompt-preview').textContent = geminiPrompt;
+
+  geminiCard.querySelector('.js-open-gemini').addEventListener('click', () => {
+    const latestPrompt = generateGeminiPrompt(type, getStateFn(), settings);
+    geminiCard.querySelector('.js-prompt-preview').textContent = latestPrompt;
+    copyTextToClipboard(latestPrompt);
+    geminiCard.querySelector('.js-gemini-guide').classList.remove('is-hidden');
+    window.open(geminiUrl, '_blank', 'noopener');
+  });
+
+  // Method 1: Auto-generated caption
+  const autoCard = document.createElement('div');
+  autoCard.className = 'card';
+  autoCard.innerHTML = `
+    <p class="field-label">方法1：そのまま使える文章をコピーする</p>
+    <p class="field-help">自動で文章を作りました。気になるところがあれば書きかえられます。</p>
+    <textarea class="textarea-input js-caption-textarea" rows="8"></textarea>
+    <div class="btn-stack-sm mt-md">
+      <button type="button" class="btn btn-primary js-copy-caption">この文章をコピーする</button>
+      <button type="button" class="btn btn-secondary js-regen-caption">もとの自動文章にもどす</button>
+    </div>
+    <p class="feedback-msg is-hidden js-copy-feedback" role="status"></p>
+  `;
+
+  const textarea = autoCard.querySelector('.js-caption-textarea');
+  const copyFeedback = autoCard.querySelector('.js-copy-feedback');
+  textarea.value = state.captionDraft;
+
+  textarea.addEventListener('input', () => {
+    getStateFn().captionDraft = textarea.value;
+    persistCurrentDraft();
+  });
+
+  autoCard.querySelector('.js-copy-caption').addEventListener('click', () => {
+    copyTextToClipboard(textarea.value);
+    showMessage(copyFeedback, '文章をコピーしました！Instagramの投稿画面に貼り付けてください。');
+  });
+
+  autoCard.querySelector('.js-regen-caption').addEventListener('click', () => {
+    const fresh = getAutoCaptionFn(getStateFn(), settings);
+    getStateFn().captionDraft = fresh;
+    textarea.value = fresh;
+    persistCurrentDraft();
+    showMessage(copyFeedback, 'もとの自動文章にもどしました。');
+  });
+
+  // Back to Home convenience button
+  const doneCard = document.createElement('div');
+  doneCard.className = 'card';
+  doneCard.innerHTML = `
+    <p class="field-help">写真と文章の準備ができたら、Instagramアプリを開いて投稿してください。</p>
+    <button type="button" class="btn btn-secondary js-finish-home">最初の画面にもどる</button>
+  `;
+  doneCard.querySelector('.js-finish-home').addEventListener('click', () => {
+    clearDraft();
+    switchView('home');
+  });
+
+  container.appendChild(geminiCard);
+  container.appendChild(autoCard);
+  container.appendChild(doneCard);
+}
+
+function escapeAttr(str) {
+  return String(str).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// ==================== TYPE A: MONTHLY CALENDAR ====================
+
+const A_STEP_TITLES = {
+  1: 'いつのカレンダーにしますか？',
+  2: '背景と上の文字をえらびます',
+  3: 'お休みとイベントを入れます',
+  4: '右下の吹き出しを入れます',
+  5: 'できあがり・保存と文章づくり'
+};
+
+function renderTypeAView() {
+  const totalSteps = 5;
+  const step = stateA.step;
+  $('a-step-count').textContent = `ステップ ${step} / ${totalSteps}`;
+  $('a-step-bar').style.width = `${(step / totalSteps) * 100}%`;
+  $('a-step-heading').textContent = A_STEP_TITLES[step];
+
+  document.querySelectorAll('[data-a-step]').forEach((el) => {
+    el.classList.toggle('is-active', Number(el.dataset.aStep) === step);
+  });
+
+  $('a-btn-back').textContent = step === 1 ? '最初の画面へ' : 'もどる';
+  $('a-btn-next').classList.toggle('is-hidden', step === totalSteps);
+
+  if (step === 1) renderStepA1();
+  if (step === 2) renderStepA2();
+  if (step === 3) renderStepA3();
+  if (step === 4) renderStepA4();
+  if (step === 5) renderStepA5();
+
+  persistCurrentDraft();
+}
+
+function renderStepA1() {
+  $('a-month-display').textContent = `${stateA.year}年 ${stateA.month}月`;
+  const holidays = getJapaneseHolidaysForYear(stateA.year);
+  const daysInMonth = new Date(stateA.year, stateA.month, 0).getDate();
+  const holidayList = [];
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = toDateKey(stateA.year, stateA.month, d);
+    if (holidays.has(key)) {
+      holidayList.push(`${stateA.month}月${d}日（${holidays.get(key)}）`);
+    }
+  }
+  const baseText = '毎週日曜日・月曜日は自動でお休み（定休日）になります。';
+  $('a-auto-holiday-summary').textContent = holidayList.length
+    ? `${baseText}\nこの月の祝日：${holidayList.join('、')}`
+    : `${baseText}\nこの月に祝日はありません。`;
+  $('a-auto-holiday-summary').style.whiteSpace = 'pre-line';
+}
+
+function renderStepA2() {
+  const grid = $('a-preset-grid');
+  grid.innerHTML = '';
+
+  const swatchColors = {
+    1: 'linear-gradient(135deg, #1F1118, #B76E79)',
+    2: 'linear-gradient(135deg, #2B1829, #C4749D)',
+    3: 'linear-gradient(135deg, #7C3E66, #FDE2EC)',
+    4: 'linear-gradient(135deg, #54487A, #F8D8E6)',
+    5: 'linear-gradient(135deg, #1E5631, #9FD6A8)',
+    6: 'linear-gradient(135deg, #2C3E7A, #CBD5F5)',
+    7: 'linear-gradient(135deg, #144B7A, #9AD5F5)',
+    8: 'linear-gradient(135deg, #1B2D5C, #F2C17D)',
+    9: 'linear-gradient(135deg, #3E2D59, #F4D08A)',
+    10: 'linear-gradient(135deg, #6E2614, #F2BA78)',
+    11: 'linear-gradient(135deg, #5E2818, #E59D60)',
+    12: 'linear-gradient(135deg, #263547, #E8C57B)'
+  };
+
+  for (let m = 1; m <= 12; m++) {
+    const meta = SEASONAL_META[m];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'preset-btn';
+    if (stateA.bgMode === 'preset' && stateA.presetMonth === m) {
+      btn.classList.add('is-selected');
+    }
+    btn.innerHTML = `<span class="preset-swatch" style="background:${swatchColors[m]}"></span><span>${meta.name}</span>`;
+    btn.addEventListener('click', () => {
+      stateA.bgMode = 'preset';
+      stateA.presetMonth = m;
+      stateA.logoColor = meta.suggestedLogoColor || 'white';
+      renderStepA2();
+      persistCurrentDraft();
+    });
+    grid.appendChild(btn);
+  }
+
+  $('a-clear-custom-bg').classList.toggle('is-hidden', !(stateA.bgMode === 'custom' && stateA.customBgDataUrl));
+
+  $('a-logo-white').classList.toggle('is-selected', stateA.logoColor !== 'yellow');
+  $('a-logo-yellow').classList.toggle('is-selected', stateA.logoColor === 'yellow');
+  $('a-hours-on').classList.toggle('is-selected', stateA.showHoursPill !== false);
+  $('a-hours-off').classList.toggle('is-selected', stateA.showHoursPill === false);
+}
+
+function getEffectiveClosed(year, month, day, holidays) {
+  const key = toDateKey(year, month, day);
+  if (Object.prototype.hasOwnProperty.call(stateA.closedOverrides, key)) {
+    return Boolean(stateA.closedOverrides[key]);
+  }
+  return getDefaultClosedInfo(year, month, day, holidays).isClosed;
+}
+
+function renderStepA3() {
+  const calEl = $('a-editor-calendar');
+  calEl.innerHTML = '';
+
+  ['日', '月', '火', '水', '木', '金', '土'].forEach((d) => {
+    const h = document.createElement('div');
+    h.className = 'ed-dow';
+    h.textContent = d;
+    calEl.appendChild(h);
+  });
+
+  const year = stateA.year;
+  const month = stateA.month;
+  const firstDow = new Date(year, month - 1, 1).getDay();
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const holidays = getJapaneseHolidaysForYear(year);
+
+  for (let i = 0; i < firstDow; i++) {
+    const empty = document.createElement('div');
+    empty.className = 'ed-cell is-empty';
+    calEl.appendChild(empty);
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = toDateKey(year, month, d);
+    const isClosed = getEffectiveClosed(year, month, d, holidays);
+    const eventLabel = (stateA.events[key] || '').trim();
+    const specialLabel = stateA.specialDays[key]?.label?.trim() || '';
+
+    const cell = document.createElement('button');
+    cell.type = 'button';
+    cell.className = 'ed-cell';
+    if (eventLabel) cell.classList.add('is-event');
+    else if (specialLabel) cell.classList.add('is-special');
+    else if (isClosed) cell.classList.add('is-closed');
+
+    if (stateA.selectedDayKey === key) cell.classList.add('is-active');
+
+    const numSpan = document.createElement('span');
+    numSpan.className = 'ed-day-num';
+    numSpan.textContent = String(d);
+    cell.appendChild(numSpan);
+
+    const tagSpan = document.createElement('span');
+    tagSpan.className = 'ed-day-tag';
+    if (eventLabel) tagSpan.textContent = eventLabel;
+    else if (specialLabel) tagSpan.textContent = specialLabel;
+    else if (isClosed) tagSpan.textContent = '定休';
+    cell.appendChild(tagSpan);
+
+    cell.addEventListener('click', () => {
+      stateA.selectedDayKey = key;
+      renderStepA3();
+    });
+    calEl.appendChild(cell);
+  }
+
+  renderDayEditorCard(holidays);
+  renderRegisteredListA();
+}
+
+function renderDayEditorCard(holidays) {
+  const card = $('a-day-editor-card');
+  const key = stateA.selectedDayKey;
+  if (!key) {
+    card.classList.add('is-hidden');
+    return;
+  }
+  const dayNum = Number(key.split('-')[2]);
+  const isClosed = getEffectiveClosed(stateA.year, stateA.month, dayNum, holidays);
+  const holidayName = holidays.get(key);
+
+  card.classList.remove('is-hidden');
+  $('a-selected-day-title').textContent = `${formatMonthDayJP(key)}の設定`;
+  $('a-selected-day-status').textContent =
+    `現在の状態：${isClosed ? '定休日' : '営業日'}${holidayName ? `（${holidayName}）` : ''}`;
+
+  const quickWrap = $('a-quick-event-btns');
+  quickWrap.innerHTML = '';
+  settings.regularEvents.forEach((evName) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chip-btn';
+    btn.textContent = evName;
+    btn.addEventListener('click', () => assignEventToDayA(key, evName));
+    quickWrap.appendChild(btn);
+  });
+}
+
+async function assignEventToDayA(dateKey, eventName) {
+  const clean = (eventName || '').trim();
+  if (!clean) return;
+  const holidays = getJapaneseHolidaysForYear(stateA.year);
+  const dayNum = Number(dateKey.split('-')[2]);
+  const isClosed = getEffectiveClosed(stateA.year, stateA.month, dayNum, holidays);
+
+  if (isClosed) {
+    const ok = await showConfirmDialog({
+      title: '定休日の確認',
+      message: `${formatMonthDayJP(dateKey)}は「定休日」と重なっています。よろしいですか？`,
+      okText: 'はい、イベントを入れる',
+      cancelText: 'やめる'
+    });
+    if (!ok) return;
+  }
+
+  stateA.events[dateKey] = clean;
+  delete stateA.specialDays[dateKey];
+  stateA.captionDraft = '';
+  renderStepA3();
+  persistCurrentDraft();
+}
+
+function assignSpecialToDayA(dateKey, label) {
+  const clean = (label || '').trim();
+  if (!clean) return;
+  stateA.specialDays[dateKey] = { label: clean };
+  delete stateA.events[dateKey];
+  stateA.captionDraft = '';
+  renderStepA3();
+  persistCurrentDraft();
+}
+
+function renderRegisteredListA() {
+  const wrap = $('a-registered-list');
+  wrap.innerHTML = '';
+
+  const items = [];
+  Object.entries(stateA.events).forEach(([k, v]) => {
+    if (v && v.trim()) items.push({ key: k, kind: 'events', text: `${formatMonthDayJP(k)}：${v.trim()}（イベント）` });
+  });
+  Object.entries(stateA.specialDays).forEach(([k, v]) => {
+    if (v && v.label && v.label.trim()) items.push({ key: k, kind: 'specialDays', text: `${formatMonthDayJP(k)}：${v.label.trim()}（特別な日）` });
+  });
+  items.sort((a, b) => a.key.localeCompare(b.key));
+
+  if (items.length === 0) {
+    wrap.innerHTML = '<p class="field-help">まだイベントや特別な日は入っていません。上のカレンダーから日付を押して入れられます。</p>';
+    return;
+  }
+
+  items.forEach((item) => {
+    const row = document.createElement('div');
+    row.className = 'reg-item';
+    const span = document.createElement('span');
+    span.className = 'reg-item-text';
+    span.textContent = item.text;
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn-mini-del';
+    delBtn.textContent = '消す';
+    delBtn.addEventListener('click', () => {
+      delete stateA[item.kind][item.key];
+      stateA.captionDraft = '';
+      renderStepA3();
+      persistCurrentDraft();
+    });
+    row.appendChild(span);
+    row.appendChild(delBtn);
+    wrap.appendChild(row);
+  });
+}
+
+function renderStepA4() {
+  const meta = SEASONAL_META[stateA.month] || SEASONAL_META[1];
+  const presetList = $('a-bubble-presets');
+  presetList.innerHTML = '';
+
+  meta.bubbles.forEach((msg) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'bubble-preset-btn';
+    if (stateA.bubbleText === msg) btn.classList.add('is-selected');
+    btn.textContent = msg;
+    btn.addEventListener('click', () => {
+      stateA.bubbleText = msg;
+      stateA.bubbleEdited = true;
+      $('a-bubble-input').value = msg;
+      renderStepA4();
+      persistCurrentDraft();
+    });
+    presetList.appendChild(btn);
+  });
+
+  $('a-bubble-input').value = stateA.bubbleText || '';
+}
+
+async function renderStepA5() {
+  const canvas = $('canvas-a');
+  hideMessage($('a-save-feedback'));
+  await renderCalendarCanvas(canvas, stateA, settings);
+  renderCaptionWidget('a-caption-area', 'A', () => stateA, generateCaptionTypeA);
+}
+
+// ==================== TYPE B: EVENT PHOTO ====================
+
+const B_STEP_TITLES = {
+  1: '写真をえらんで位置を合わせます',
+  2: '日にちとイベント名をきめます',
+  3: '文章用のメモ（書かなくてもOK）',
+  4: 'できあがり・保存と文章づくり'
+};
+
+function renderTypeBView() {
+  const totalSteps = 4;
+  const step = stateB.step;
+  $('b-step-count').textContent = `ステップ ${step} / ${totalSteps}`;
+  $('b-step-bar').style.width = `${(step / totalSteps) * 100}%`;
+  $('b-step-heading').textContent = B_STEP_TITLES[step];
+
+  document.querySelectorAll('[data-b-step]').forEach((el) => {
+    el.classList.toggle('is-active', Number(el.dataset.bStep) === step);
+  });
+
+  $('b-btn-back').textContent = step === 1 ? '最初の画面へ' : 'もどる';
+  $('b-btn-next').classList.toggle('is-hidden', step === totalSteps);
+
+  if (step === 1) renderStepB1();
+  if (step === 2) renderStepB2();
+  if (step === 3) renderStepB3();
+  if (step === 4) renderStepB4();
+
+  persistCurrentDraft();
+}
+
+function renderStepB1() {
+  const count = stateB.photos.length;
+  $('b-photo-count-text').textContent = count > 0
+    ? `${count}枚の写真がえらばれています（下の写真を押すと位置を調整できます）`
+    : 'まだ写真がえらばれていません。';
+
+  const strip = $('b-thumb-strip');
+  strip.innerHTML = '';
+
+  stateB.photos.forEach((p, idx) => {
+    const item = document.createElement('div');
+    item.className = 'thumb-item';
+    if (idx === stateB.activePhotoIndex) item.classList.add('is-selected');
+
+    const selBtn = document.createElement('button');
+    selBtn.type = 'button';
+    selBtn.className = 'thumb-select-btn';
+    selBtn.setAttribute('aria-label', `${idx + 1}枚目の写真を調整する`);
+    const img = document.createElement('img');
+    img.src = p.dataUrl;
+    img.alt = `写真 ${idx + 1}`;
+    selBtn.appendChild(img);
+    selBtn.addEventListener('click', () => {
+      stateB.activePhotoIndex = idx;
+      renderStepB1();
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'thumb-del-btn';
+    delBtn.setAttribute('aria-label', `${idx + 1}枚目を消す`);
+    delBtn.textContent = '×';
+    delBtn.addEventListener('click', () => {
+      stateB.photos.splice(idx, 1);
+      if (stateB.activePhotoIndex >= stateB.photos.length) {
+        stateB.activePhotoIndex = Math.max(0, stateB.photos.length - 1);
+      }
+      renderStepB1();
+      persistCurrentDraft();
+    });
+
+    item.appendChild(selBtn);
+    item.appendChild(delBtn);
+    strip.appendChild(item);
+  });
+
+  const cropCard = $('b-crop-card');
+  if (count === 0) {
+    cropCard.classList.add('is-hidden');
+    return;
+  }
+
+  cropCard.classList.remove('is-hidden');
+  drawCropStageB();
+}
+
+async function drawCropStageB() {
+  const photo = stateB.photos[stateB.activePhotoIndex];
+  if (!photo) return;
+  const canvas = $('b-crop-canvas');
+  await renderEventPhotoCanvas(canvas, photo, stateB, false);
+}
+
+function renderStepB2() {
+  $('b-event-date').value = stateB.eventDate || todayKey;
+  $('b-date-preview').textContent = formatDotDateJP(stateB.eventDate);
+
+  const choicesWrap = $('b-event-choices');
+  choicesWrap.innerHTML = '';
+  const allChoices = [...settings.regularEvents, 'その他'];
+
+  allChoices.forEach((choice) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pill-btn';
+    if (stateB.eventChoice === choice) btn.classList.add('is-selected');
+    btn.textContent = choice === 'その他' ? 'その他（自分で入力）' : choice;
+    btn.addEventListener('click', () => {
+      stateB.eventChoice = choice;
+      if (choice !== 'その他') {
+        stateB.eventName = choice;
+      } else if (settings.regularEvents.includes(stateB.eventName)) {
+        stateB.eventName = '';
+      }
+      stateB.captionDraft = '';
+      renderStepB2();
+      persistCurrentDraft();
+    });
+    choicesWrap.appendChild(btn);
+  });
+
+  const customWrap = $('b-custom-event-wrap');
+  customWrap.classList.toggle('is-hidden', stateB.eventChoice !== 'その他');
+  $('b-custom-event-name').value = stateB.eventChoice === 'その他' ? (stateB.eventName || '') : '';
+
+  $('b-pos-right').classList.toggle('is-selected', stateB.labelPosition !== 'top-left');
+  $('b-pos-left').classList.toggle('is-selected', stateB.labelPosition === 'top-left');
+
+  $('b-apply-scope-wrap').classList.toggle('is-hidden', stateB.photos.length <= 1);
+  $('b-scope-all').classList.toggle('is-selected', stateB.applyScope !== 'first');
+  $('b-scope-first').classList.toggle('is-selected', stateB.applyScope === 'first');
+}
+
+function renderStepB3() {
+  $('b-next-date').value = stateB.nextDate || '';
+  $('b-memo').value = stateB.memo || '';
+}
+
+async function renderStepB4() {
+  hideMessage($('b-save-feedback'));
+  const total = stateB.photos.length;
+  if (stateB.resultIndex >= total) stateB.resultIndex = 0;
+
+  $('b-result-pager').classList.toggle('is-hidden', total <= 1);
+  $('b-save-all').classList.toggle('is-hidden', total <= 1);
+  $('b-res-counter').textContent = `${stateB.resultIndex + 1} / ${Math.max(1, total)}枚目`;
+
+  const photo = stateB.photos[stateB.resultIndex] || null;
+  const showLabel = stateB.applyScope === 'first' ? stateB.resultIndex === 0 : true;
+  await renderEventPhotoCanvas($('canvas-b'), photo, stateB, showLabel);
+
+  renderCaptionWidget('b-caption-area', 'B', () => stateB, generateCaptionTypeB);
+}
+
+// ==================== TYPE C: NOTICE ====================
+
+const C_STEP_TITLES = {
+  1: 'お知らせの種類とタイトル',
+  2: '対象の日付と文章を入力します',
+  3: 'できあがり・保存と文章づくり'
+};
+
+function renderTypeCView() {
+  const totalSteps = 3;
+  const step = stateC.step;
+  $('c-step-count').textContent = `ステップ ${step} / ${totalSteps}`;
+  $('c-step-bar').style.width = `${(step / totalSteps) * 100}%`;
+  $('c-step-heading').textContent = C_STEP_TITLES[step];
+
+  document.querySelectorAll('[data-c-step]').forEach((el) => {
+    el.classList.toggle('is-active', Number(el.dataset.cStep) === step);
+  });
+
+  $('c-btn-back').textContent = step === 1 ? '最初の画面へ' : 'もどる';
+  $('c-btn-next').classList.toggle('is-hidden', step === totalSteps);
+
+  if (step === 1) renderStepC1();
+  if (step === 2) renderStepC2();
+  if (step === 3) renderStepC3();
+
+  persistCurrentDraft();
+}
+
+function renderStepC1() {
+  document.querySelectorAll('[data-c-kind]').forEach((btn) => {
+    btn.classList.toggle('is-selected', btn.dataset.cKind === stateC.noticeKind);
+  });
+  $('c-title').value = stateC.title || '';
+  $('c-illustration-notice').classList.toggle('is-hidden', Boolean(womanIllustration));
+}
+
+function renderStepC2() {
+  $('c-start-date').value = stateC.startDate || '';
+  $('c-end-date').value = stateC.endDate || '';
+  $('c-resume-date').value = stateC.resumeDate || '';
+  $('c-body').value = stateC.body || '';
+}
+
+async function renderStepC3() {
+  hideMessage($('c-save-feedback'));
+  await renderNoticeCanvas($('canvas-c'), stateC, settings, womanIllustration);
+  renderCaptionWidget('c-caption-area', 'C', () => stateC, generateCaptionTypeC);
+}
+
+// ==================== SETTINGS ====================
+
+function renderSettingsView() {
+  $('set-store-en').value = settings.storeNameEn;
+  $('set-store-jp').value = settings.storeNameJp;
+  $('set-hours').value = settings.hours;
+  $('set-closed').value = settings.closedDaysText;
+  $('set-address').value = settings.address;
+  $('set-phone').value = settings.phone;
+  $('set-gem-url').value = settings.gemUrl || '';
+
+  const wrap = $('set-ill-preview-wrap');
+  const clearBtn = $('set-ill-clear');
+  if (womanIllustration) {
+    $('set-ill-preview').src = womanIllustration;
+    wrap.classList.remove('is-hidden');
+    clearBtn.classList.remove('is-hidden');
+  } else {
+    wrap.classList.add('is-hidden');
+    clearBtn.classList.add('is-hidden');
+  }
+  hideMessage($('settings-feedback'));
+}
+
+// ==================== Event Bindings ====================
+
+function bindEvents() {
+  // Header
+  $('btn-home-logo').addEventListener('click', () => switchView('home'));
+  $('btn-open-settings').addEventListener('click', () => switchView('settings'));
+
+  // Home draft banner
+  $('btn-resume-draft').addEventListener('click', () => {
+    const draft = loadDraft();
+    if (!draft) return;
+    if (draft.type === 'A' && draft.typeA) {
+      stateA = { ...createInitialTypeA(), ...draft.typeA };
+      switchView('A');
+    } else if (draft.type === 'B' && draft.typeB) {
+      stateB = { ...createInitialTypeB(), ...draft.typeB };
+      switchView('B');
+    } else if (draft.type === 'C' && draft.typeC) {
+      stateC = { ...createInitialTypeC(), ...draft.typeC };
+      switchView('C');
+    }
+  });
+
+  $('btn-discard-draft').addEventListener('click', () => {
+    clearDraft();
+    refreshHomeView();
+  });
+
+  // Home start buttons
+  document.querySelectorAll('[data-start-type]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const t = btn.dataset.startType;
+      if (t === 'A') {
+        stateA = createInitialTypeA();
+        switchView('A');
+      } else if (t === 'B') {
+        stateB = createInitialTypeB();
+        switchView('B');
+      } else if (t === 'C') {
+        stateC = createInitialTypeC();
+        switchView('C');
+      }
+    });
+  });
+
+  // ---- Type A Bindings ----
+  $('a-prev-month').addEventListener('click', () => {
+    let y = stateA.year;
+    let m = stateA.month - 1;
+    if (m < 1) { m = 12; y -= 1; }
+    changeTargetMonthA(y, m);
+  });
+
+  $('a-next-month').addEventListener('click', () => {
+    let y = stateA.year;
+    let m = stateA.month + 1;
+    if (m > 12) { m = 1; y += 1; }
+    changeTargetMonthA(y, m);
+  });
+
+  $('a-bg-file').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const res = await compressImageFile(file, 1400, 'image/jpeg', 0.88);
+      stateA.bgMode = 'custom';
+      stateA.customBgDataUrl = res.dataUrl;
+      renderStepA2();
+      persistCurrentDraft();
+    } catch {
+      await showConfirmDialog({
+        title: '写真を開けませんでした',
+        message: '別の写真をお試しください。',
+        okText: 'わかりました',
+        hideCancel: true
+      });
+    }
+    e.target.value = '';
+  });
+
+  $('a-clear-custom-bg').addEventListener('click', () => {
+    stateA.bgMode = 'preset';
+    stateA.customBgDataUrl = '';
+    renderStepA2();
+    persistCurrentDraft();
+  });
+
+  $('a-logo-white').addEventListener('click', () => {
+    stateA.logoColor = 'white';
+    renderStepA2();
+    persistCurrentDraft();
+  });
+
+  $('a-logo-yellow').addEventListener('click', () => {
+    stateA.logoColor = 'yellow';
+    renderStepA2();
+    persistCurrentDraft();
+  });
+
+  $('a-hours-on').addEventListener('click', () => {
+    stateA.showHoursPill = true;
+    renderStepA2();
+    persistCurrentDraft();
+  });
+
+  $('a-hours-off').addEventListener('click', () => {
+    stateA.showHoursPill = false;
+    renderStepA2();
+    persistCurrentDraft();
+  });
+
+  $('a-toggle-closed-btn').addEventListener('click', () => {
+    const key = stateA.selectedDayKey;
+    if (!key) return;
+    const holidays = getJapaneseHolidaysForYear(stateA.year);
+    const dayNum = Number(key.split('-')[2]);
+    const current = getEffectiveClosed(stateA.year, stateA.month, dayNum, holidays);
+    stateA.closedOverrides[key] = !current;
+    renderStepA3();
+    persistCurrentDraft();
+  });
+
+  $('a-save-custom-event').addEventListener('click', () => {
+    const key = stateA.selectedDayKey;
+    const val = $('a-custom-event-input').value.trim();
+    if (!key || !val) return;
+    $('a-custom-event-input').value = '';
+    assignEventToDayA(key, val);
+  });
+
+  document.querySelectorAll('[data-special-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!stateA.selectedDayKey) return;
+      assignSpecialToDayA(stateA.selectedDayKey, btn.dataset.specialPreset);
+    });
+  });
+
+  $('a-save-custom-special').addEventListener('click', () => {
+    const key = stateA.selectedDayKey;
+    const val = $('a-custom-special-input').value.trim();
+    if (!key || !val) return;
+    $('a-custom-special-input').value = '';
+    assignSpecialToDayA(key, val);
+  });
+
+  $('a-clear-day-items').addEventListener('click', () => {
+    const key = stateA.selectedDayKey;
+    if (!key) return;
+    delete stateA.events[key];
+    delete stateA.specialDays[key];
+    stateA.captionDraft = '';
+    renderStepA3();
+    persistCurrentDraft();
+  });
+
+  $('a-bubble-input').addEventListener('input', (e) => {
+    stateA.bubbleText = e.target.value;
+    stateA.bubbleEdited = true;
+    persistCurrentDraft();
+  });
+
+  $('a-save-image').addEventListener('click', async () => {
+    const mm = String(stateA.month).padStart(2, '0');
+    const filename = `${stateA.year}-${mm}_calendar.png`;
+    await downloadCanvasImage($('canvas-a'), filename, 'image/png');
+    showMessage($('a-save-feedback'), `「${filename}」をスマホに保存しました！つぎに下の文章を作りましょう。`);
+  });
+
+  $('a-btn-back').addEventListener('click', () => {
+    if (stateA.step <= 1) {
+      switchView('home');
+    } else {
+      stateA.step -= 1;
+      renderTypeAView();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  });
+
+  $('a-btn-next').addEventListener('click', () => {
+    if (stateA.step < 5) {
+      stateA.step += 1;
+      renderTypeAView();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  });
+
+  // ---- Type B Bindings ----
+  $('b-photo-files').addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    for (const file of files) {
+      try {
+        const res = await compressImageFile(file, 1600, 'image/jpeg', 0.9);
+        stateB.photos.push({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          dataUrl: res.dataUrl,
+          offsetX: 0,
+          offsetY: 0,
+          zoom: 1
+        });
+      } catch {
+        // skip unreadable file
+      }
+    }
+    stateB.activePhotoIndex = Math.max(0, stateB.photos.length - 1);
+    e.target.value = '';
+    renderStepB1();
+    persistCurrentDraft();
+  });
+
+  // Interactive Drag-to-pan on Crop Stage
+  const cropStage = $('b-crop-stage');
+  let dragging = false;
+  let dragLastX = 0;
+  let dragLastY = 0;
+
+  cropStage.addEventListener('pointerdown', (e) => {
+    const photo = stateB.photos[stateB.activePhotoIndex];
+    if (!photo) return;
+    dragging = true;
+    dragLastX = e.clientX;
+    dragLastY = e.clientY;
+    cropStage.setPointerCapture(e.pointerId);
+  });
+
+  cropStage.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const photo = stateB.photos[stateB.activePhotoIndex];
+    if (!photo) return;
+    const dx = e.clientX - dragLastX;
+    const dy = e.clientY - dragLastY;
+    dragLastX = e.clientX;
+    dragLastY = e.clientY;
+    const rect = cropStage.getBoundingClientRect();
+    const scale = Math.max(1, rect.width / 2);
+    photo.offsetX = Math.max(-1, Math.min(1, (photo.offsetX || 0) + dx / scale));
+    photo.offsetY = Math.max(-1, Math.min(1, (photo.offsetY || 0) + dy / scale));
+    drawCropStageB();
+  });
+
+  const endDrag = () => {
+    if (dragging) {
+      dragging = false;
+      persistCurrentDraft();
+    }
+  };
+  cropStage.addEventListener('pointerup', endDrag);
+  cropStage.addEventListener('pointercancel', endDrag);
+
+  $('b-zoom-in').addEventListener('click', () => {
+    const photo = stateB.photos[stateB.activePhotoIndex];
+    if (!photo) return;
+    photo.zoom = Math.min(2.2, (photo.zoom || 1) + 0.15);
+    drawCropStageB();
+    persistCurrentDraft();
+  });
+
+  $('b-zoom-out').addEventListener('click', () => {
+    const photo = stateB.photos[stateB.activePhotoIndex];
+    if (!photo) return;
+    photo.zoom = Math.max(1, (photo.zoom || 1) - 0.15);
+    drawCropStageB();
+    persistCurrentDraft();
+  });
+
+  $('b-crop-reset').addEventListener('click', () => {
+    const photo = stateB.photos[stateB.activePhotoIndex];
+    if (!photo) return;
+    photo.offsetX = 0;
+    photo.offsetY = 0;
+    photo.zoom = 1;
+    drawCropStageB();
+    persistCurrentDraft();
+  });
+
+  $('b-event-date').addEventListener('change', (e) => {
+    stateB.eventDate = e.target.value || todayKey;
+    stateB.captionDraft = '';
+    $('b-date-preview').textContent = formatDotDateJP(stateB.eventDate);
+    persistCurrentDraft();
+  });
+
+  $('b-custom-event-name').addEventListener('input', (e) => {
+    stateB.eventName = e.target.value;
+    stateB.captionDraft = '';
+    persistCurrentDraft();
+  });
+
+  $('b-pos-right').addEventListener('click', () => {
+    stateB.labelPosition = 'top-right';
+    renderStepB2();
+    persistCurrentDraft();
+  });
+
+  $('b-pos-left').addEventListener('click', () => {
+    stateB.labelPosition = 'top-left';
+    renderStepB2();
+    persistCurrentDraft();
+  });
+
+  $('b-scope-all').addEventListener('click', () => {
+    stateB.applyScope = 'all';
+    renderStepB2();
+    persistCurrentDraft();
+  });
+
+  $('b-scope-first').addEventListener('click', () => {
+    stateB.applyScope = 'first';
+    renderStepB2();
+    persistCurrentDraft();
+  });
+
+  $('b-next-date').addEventListener('change', (e) => {
+    stateB.nextDate = e.target.value;
+    stateB.captionDraft = '';
+    persistCurrentDraft();
+  });
+
+  $('b-clear-next-date').addEventListener('click', () => {
+    stateB.nextDate = '';
+    $('b-next-date').value = '';
+    stateB.captionDraft = '';
+    persistCurrentDraft();
+  });
+
+  $('b-memo').addEventListener('input', (e) => {
+    stateB.memo = e.target.value;
+    stateB.captionDraft = '';
+    persistCurrentDraft();
+  });
+
+  $('b-res-prev').addEventListener('click', () => {
+    if (stateB.photos.length <= 1) return;
+    stateB.resultIndex = (stateB.resultIndex - 1 + stateB.photos.length) % stateB.photos.length;
+    renderStepB4();
+  });
+
+  $('b-res-next').addEventListener('click', () => {
+    if (stateB.photos.length <= 1) return;
+    stateB.resultIndex = (stateB.resultIndex + 1) % stateB.photos.length;
+    renderStepB4();
+  });
+
+  $('b-save-current').addEventListener('click', async () => {
+    if (stateB.photos.length === 0) return;
+    const filename = buildEventFilename(stateB.eventDate, stateB.eventName, stateB.resultIndex, stateB.photos.length);
+    await downloadCanvasImage($('canvas-b'), filename, 'image/jpeg', 0.92);
+    showMessage($('b-save-feedback'), `「${filename}」をスマホに保存しました！`);
+  });
+
+  $('b-save-all').addEventListener('click', async () => {
+    const total = stateB.photos.length;
+    if (total === 0) return;
+    const offCanvas = document.createElement('canvas');
+    for (let i = 0; i < total; i++) {
+      const showLabel = stateB.applyScope === 'first' ? i === 0 : true;
+      await renderEventPhotoCanvas(offCanvas, stateB.photos[i], stateB, showLabel);
+      const filename = buildEventFilename(stateB.eventDate, stateB.eventName, i, total);
+      await downloadCanvasImage(offCanvas, filename, 'image/jpeg', 0.92);
+      await new Promise((r) => setTimeout(r, 350));
+    }
+    showMessage($('b-save-feedback'), `${total}枚の写真をスマホに保存しました！`);
+  });
+
+  $('b-btn-back').addEventListener('click', () => {
+    if (stateB.step <= 1) {
+      switchView('home');
+    } else {
+      stateB.step -= 1;
+      renderTypeBView();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  });
+
+  $('b-btn-next').addEventListener('click', async () => {
+    if (stateB.step === 1 && stateB.photos.length === 0) {
+      await showConfirmDialog({
+        title: '写真をえらんでください',
+        message: '「スマホから写真をえらぶ」ボタンを押して、写真を1枚以上えらんでください。',
+        okText: 'わかりました',
+        hideCancel: true
+      });
+      return;
+    }
+    if (stateB.step === 2 && stateB.eventChoice === 'その他' && !stateB.eventName.trim()) {
+      await showConfirmDialog({
+        title: 'イベント名を入力してください',
+        message: '写真に入れるイベントの名前を入力してください。',
+        okText: 'わかりました',
+        hideCancel: true
+      });
+      return;
+    }
+    if (stateB.step < 4) {
+      stateB.step += 1;
+      renderTypeBView();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  });
+
+  // ---- Type C Bindings ----
+  document.querySelectorAll('[data-c-kind]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const kind = btn.dataset.cKind;
+      stateC.noticeKind = kind;
+      if (kind === '臨時休業') {
+        stateC.title = '臨時休業のお知らせ';
+      } else if (kind === '大切なお知らせ') {
+        stateC.title = '大切なお知らせ';
+      } else {
+        stateC.title = '営業時間変更のお知らせ';
+      }
+      stateC.captionDraft = '';
+      renderStepC1();
+      persistCurrentDraft();
+    });
+  });
+
+  $('c-title').addEventListener('input', (e) => {
+    stateC.title = e.target.value;
+    stateC.captionDraft = '';
+    persistCurrentDraft();
+  });
+
+  $('c-goto-settings').addEventListener('click', () => switchView('settings'));
+
+  $('c-start-date').addEventListener('change', (e) => {
+    stateC.startDate = e.target.value;
+    stateC.captionDraft = '';
+    persistCurrentDraft();
+  });
+
+  $('c-end-date').addEventListener('change', (e) => {
+    stateC.endDate = e.target.value;
+    stateC.captionDraft = '';
+    persistCurrentDraft();
+  });
+
+  $('c-clear-end-date').addEventListener('click', () => {
+    stateC.endDate = '';
+    $('c-end-date').value = '';
+    stateC.captionDraft = '';
+    persistCurrentDraft();
+  });
+
+  $('c-resume-date').addEventListener('change', (e) => {
+    stateC.resumeDate = e.target.value;
+    stateC.captionDraft = '';
+    persistCurrentDraft();
+  });
+
+  $('c-clear-resume-date').addEventListener('click', () => {
+    stateC.resumeDate = '';
+    $('c-resume-date').value = '';
+    stateC.captionDraft = '';
+    persistCurrentDraft();
+  });
+
+  $('c-preset-below').addEventListener('click', () => {
+    stateC.body = '詳細は、下の文章をご覧ください';
+    $('c-body').value = stateC.body;
+    stateC.captionDraft = '';
+    persistCurrentDraft();
+  });
+
+  $('c-preset-apology').addEventListener('click', () => {
+    stateC.body = '誠に勝手ながら、上記の日程でお休みをいただきます。\nご不便をおかけいたしますが、よろしくお願いいたします。';
+    $('c-body').value = stateC.body;
+    stateC.captionDraft = '';
+    persistCurrentDraft();
+  });
+
+  $('c-body').addEventListener('input', (e) => {
+    stateC.body = e.target.value;
+    stateC.captionDraft = '';
+    persistCurrentDraft();
+  });
+
+  $('c-save-image').addEventListener('click', async () => {
+    const datePart = stateC.startDate || todayKey;
+    const filename = `${datePart}_notice.png`;
+    await downloadCanvasImage($('canvas-c'), filename, 'image/png');
+    showMessage($('c-save-feedback'), `「${filename}」をスマホに保存しました！つぎに下の文章を作りましょう。`);
+  });
+
+  $('c-btn-back').addEventListener('click', () => {
+    if (stateC.step <= 1) {
+      switchView('home');
+    } else {
+      stateC.step -= 1;
+      renderTypeCView();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  });
+
+  $('c-btn-next').addEventListener('click', () => {
+    if (stateC.step < 3) {
+      stateC.step += 1;
+      renderTypeCView();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  });
+
+  // ---- Settings Bindings ----
+  $('set-ill-file').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const res = await compressImageFile(file, 1000, 'image/png');
+      const ok = saveWomanIllustration(res.dataUrl);
+      if (ok) {
+        womanIllustration = res.dataUrl;
+        renderSettingsView();
+        showMessage($('settings-feedback'), '女性イラストを登録しました！');
+      } else {
+        await showConfirmDialog({
+          title: '画像が大きすぎます',
+          message: 'もう少し小さいサイズの画像でお試しください。',
+          okText: 'わかりました',
+          hideCancel: true
+        });
+      }
+    } catch {
+      await showConfirmDialog({
+        title: '画像を開けませんでした',
+        message: '別のイラスト画像をお試しください。',
+        okText: 'わかりました',
+        hideCancel: true
+      });
+    }
+    e.target.value = '';
+  });
+
+  $('set-ill-clear').addEventListener('click', async () => {
+    const ok = await showConfirmDialog({
+      title: 'イラストの削除',
+      message: '登録した女性イラストを消してもよろしいですか？',
+      okText: 'はい、消す',
+      cancelText: 'やめる'
+    });
+    if (!ok) return;
+    saveWomanIllustration('');
+    womanIllustration = '';
+    renderSettingsView();
+    showMessage($('settings-feedback'), 'イラストを消しました。');
+  });
+
+  $('settings-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const nextSettings = {
+      ...settings,
+      storeNameEn: $('set-store-en').value.trim() || DEFAULT_SETTINGS.storeNameEn,
+      storeNameJp: $('set-store-jp').value.trim() || DEFAULT_SETTINGS.storeNameJp,
+      hours: $('set-hours').value.trim() || DEFAULT_SETTINGS.hours,
+      closedDaysText: $('set-closed').value.trim() || DEFAULT_SETTINGS.closedDaysText,
+      address: $('set-address').value.trim() || DEFAULT_SETTINGS.address,
+      phone: $('set-phone').value.trim() || DEFAULT_SETTINGS.phone,
+      gemUrl: $('set-gem-url').value.trim()
+    };
+    saveSettings(nextSettings);
+    settings = nextSettings;
+    refreshHeaderAndStoreSummary();
+    showMessage($('settings-feedback'), '設定を保存しました！');
+  });
+
+  $('btn-reset-settings').addEventListener('click', async () => {
+    const ok = await showConfirmDialog({
+      title: '設定のリセット',
+      message: 'お店の名前や営業時間を最初の設定にもどしますか？（イラストは消えません）',
+      okText: 'はい、もどす',
+      cancelText: 'やめる'
+    });
+    if (!ok) return;
+    resetSettings();
+    settings = loadSettings();
+    refreshHeaderAndStoreSummary();
+    renderSettingsView();
+    showMessage($('settings-feedback'), '最初の設定にもどしました。');
+  });
+
+  $('btn-close-settings').addEventListener('click', () => switchView('home'));
+}
+
+function changeTargetMonthA(year, month) {
+  stateA.year = year;
+  stateA.month = month;
+  stateA.selectedDayKey = '';
+  stateA.captionDraft = '';
+  const meta = SEASONAL_META[month] || SEASONAL_META[1];
+  if (stateA.bgMode === 'preset') {
+    stateA.presetMonth = month;
+    stateA.logoColor = meta.suggestedLogoColor || 'white';
+  }
+  if (!stateA.bubbleEdited) {
+    stateA.bubbleText = meta.bubbles[0];
+  }
+  renderStepA1();
+  persistCurrentDraft();
+}
+
+// ==================== Init & Service Worker ====================
+
+function init() {
+  refreshHeaderAndStoreSummary();
+  bindEvents();
+  refreshHomeView();
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+}
+
+init();

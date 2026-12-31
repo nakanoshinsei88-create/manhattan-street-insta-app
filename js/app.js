@@ -27,11 +27,15 @@ import {
   generateCaptionTypeA,
   generateCaptionTypeB,
   generateCaptionTypeC,
+  generateCaptionTypeD,
+  generateCaptionTypeE,
   generateGeminiPrompt
 } from './captions.js';
 import { renderCalendarCanvas } from './canvas-a.js';
 import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js';
 import { renderNoticeCanvas } from './canvas-c.js';
+import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js';
+import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js';
 
 // ==================== App State ====================
 
@@ -92,10 +96,38 @@ function createInitialTypeC() {
   };
 }
 
-let currentView = 'home'; // 'home' | 'A' | 'B' | 'C' | 'settings'
+function createInitialTypeD() {
+  return {
+    step: 1,
+    photo: null, // { dataUrl, offsetX, offsetY, zoom }
+    drinkCategory: 'ウイスキー',
+    drinkName: '',
+    shortNote: '',
+    memo: '',
+    captionDraft: ''
+  };
+}
+
+function createInitialTypeE() {
+  return {
+    step: 1,
+    photo: null, // { dataUrl, offsetX, offsetY, zoom }
+    artistName: '',
+    trackTitle: '',
+    headingLabel: "TONIGHT'S JAZZ",
+    moodChoice: 'しっとり夜向け',
+    mood: 'しっとり夜向け',
+    memo: '',
+    captionDraft: ''
+  };
+}
+
+let currentView = 'home'; // 'home' | 'A' | 'B' | 'C' | 'D' | 'E' | 'settings'
 let stateA = createInitialTypeA();
 let stateB = createInitialTypeB();
 let stateC = createInitialTypeC();
+let stateD = createInitialTypeD();
+let stateE = createInitialTypeE();
 
 // ==================== DOM Helpers ====================
 
@@ -303,6 +335,10 @@ function persistCurrentDraft() {
     saveDraft({ type: 'B', typeB: stateB });
   } else if (currentView === 'C') {
     saveDraft({ type: 'C', typeC: stateC });
+  } else if (currentView === 'D') {
+    saveDraft({ type: 'D', typeD: stateD });
+  } else if (currentView === 'E') {
+    saveDraft({ type: 'E', typeE: stateE });
   }
 }
 
@@ -315,6 +351,8 @@ function switchView(viewName) {
     A: 'view-type-a',
     B: 'view-type-b',
     C: 'view-type-c',
+    D: 'view-type-d',
+    E: 'view-type-e',
     settings: 'view-settings'
   };
 
@@ -332,6 +370,10 @@ function switchView(viewName) {
     renderTypeBView();
   } else if (viewName === 'C') {
     renderTypeCView();
+  } else if (viewName === 'D') {
+    renderTypeDView();
+  } else if (viewName === 'E') {
+    renderTypeEView();
   } else if (viewName === 'settings') {
     renderSettingsView();
   }
@@ -342,6 +384,7 @@ function refreshHeaderAndStoreSummary() {
   $('header-store-jp').textContent = `${settings.storeNameJp} 投稿づくり`;
   $('home-store-summary').textContent =
     `${settings.storeNameJp}（${settings.storeNameEn}）\n` +
+    `Instagram：${settings.instagramHandle || '@manhattan.street.kagoshima'}\n` +
     `営業時間：${settings.hours} ／ 定休日：${settings.closedDaysText}\n` +
     `住所：${settings.address} ／ 電話：${settings.phone}`;
   $('home-store-summary').style.whiteSpace = 'pre-line';
@@ -358,7 +401,9 @@ function refreshHomeView() {
   const typeNames = {
     A: '毎月の営業カレンダー',
     B: 'イベントの写真投稿',
-    C: 'お休み・お知らせ'
+    C: 'お休み・お知らせ',
+    D: 'お酒の銘柄紹介',
+    E: 'ジャズ・音楽紹介'
   };
   const dt = draft.updatedAt ? new Date(draft.updatedAt) : null;
   const timeStr = dt
@@ -416,6 +461,7 @@ function renderCaptionWidget(containerId, type, getStateFn, getAutoCaptionFn) {
     <p class="field-label">方法1：そのまま使える文章をコピーする</p>
     <p class="field-help">自動で文章を作りました。気になるところがあれば書きかえられます。</p>
     <textarea class="textarea-input js-caption-textarea" rows="8"></textarea>
+    <p class="char-hint js-caption-char-count"></p>
     <div class="btn-stack-sm mt-md">
       <button type="button" class="btn btn-primary js-copy-caption">この文章をコピーする</button>
       <button type="button" class="btn btn-secondary js-regen-caption">もとの自動文章にもどす</button>
@@ -424,11 +470,17 @@ function renderCaptionWidget(containerId, type, getStateFn, getAutoCaptionFn) {
   `;
 
   const textarea = autoCard.querySelector('.js-caption-textarea');
+  const charCountEl = autoCard.querySelector('.js-caption-char-count');
   const copyFeedback = autoCard.querySelector('.js-copy-feedback');
+  const updateCharCount = () => {
+    charCountEl.textContent = `いまの文字数：${Array.from(textarea.value).length}文字`;
+  };
   textarea.value = state.captionDraft;
+  updateCharCount();
 
   textarea.addEventListener('input', () => {
     getStateFn().captionDraft = textarea.value;
+    updateCharCount();
     persistCurrentDraft();
   });
 
@@ -441,6 +493,7 @@ function renderCaptionWidget(containerId, type, getStateFn, getAutoCaptionFn) {
     const fresh = getAutoCaptionFn(getStateFn(), settings);
     getStateFn().captionDraft = fresh;
     textarea.value = fresh;
+    updateCharCount();
     persistCurrentDraft();
     showMessage(copyFeedback, 'もとの自動文章にもどしました。');
   });
@@ -1055,11 +1108,198 @@ async function renderStepC3() {
   renderCaptionWidget('c-caption-area', 'C', () => stateC, generateCaptionTypeC);
 }
 
+// ==================== TYPE D: DRINK INTRODUCTION ====================
+
+const DRINK_CATEGORIES = ['ウイスキー', 'ワイン', '日本酒', 'クラフトジン', '焼酎', 'カクテル・その他'];
+
+const D_STEP_TITLES = {
+  1: '写真をえらんで位置を合わせます',
+  2: 'お酒の種類と銘柄名を入れます',
+  3: '味わいのメモ（書かなくてもOK）',
+  4: 'できあがり・保存と文章づくり'
+};
+
+function renderTypeDView() {
+  const totalSteps = 4;
+  const step = stateD.step;
+  $('d-step-count').textContent = `ステップ ${step} / ${totalSteps}`;
+  $('d-step-bar').style.width = `${(step / totalSteps) * 100}%`;
+  $('d-step-heading').textContent = D_STEP_TITLES[step];
+
+  document.querySelectorAll('[data-d-step]').forEach((el) => {
+    el.classList.toggle('is-active', Number(el.dataset.dStep) === step);
+  });
+
+  $('d-btn-back').textContent = step === 1 ? '最初の画面へ' : 'もどる';
+  $('d-btn-next').classList.toggle('is-hidden', step === totalSteps);
+
+  if (step === 1) renderStepD1();
+  if (step === 2) renderStepD2();
+  if (step === 3) renderStepD3();
+  if (step === 4) renderStepD4();
+
+  persistCurrentDraft();
+}
+
+function renderStepD1() {
+  const hasPhoto = Boolean(stateD.photo && stateD.photo.dataUrl);
+  $('d-photo-status').textContent = hasPhoto
+    ? '写真がえらばれています（下のわく内で指で位置を合わせられます）'
+    : 'まだ写真がえらばれていません。';
+  $('d-crop-card').classList.toggle('is-hidden', !hasPhoto);
+  if (hasPhoto) {
+    drawCropStageD();
+  }
+}
+
+async function drawCropStageD() {
+  if (!stateD.photo) return;
+  await renderDrinkPhotoCanvas($('d-crop-canvas'), stateD.photo, stateD, false);
+}
+
+function renderStepD2() {
+  const catWrap = $('d-category-choices');
+  catWrap.innerHTML = '';
+  DRINK_CATEGORIES.forEach((cat) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chip-btn';
+    if (stateD.drinkCategory === cat) btn.classList.add('is-selected');
+    btn.textContent = cat;
+    btn.addEventListener('click', () => {
+      stateD.drinkCategory = cat;
+      stateD.captionDraft = '';
+      renderStepD2();
+      persistCurrentDraft();
+    });
+    catWrap.appendChild(btn);
+  });
+
+  $('d-drink-name').value = stateD.drinkName || '';
+  $('d-short-note').value = stateD.shortNote || '';
+
+  document.querySelectorAll('[data-d-note-preset]').forEach((btn) => {
+    btn.classList.toggle('is-selected', (btn.dataset.dNotePreset || '') === (stateD.shortNote || ''));
+  });
+}
+
+function renderStepD3() {
+  $('d-memo').value = stateD.memo || '';
+}
+
+async function renderStepD4() {
+  hideMessage($('d-save-feedback'));
+  const canvas = $('canvas-d');
+  await renderDrinkPhotoCanvas(canvas, stateD.photo, stateD, true);
+  renderAfterSaveGuide('d-next-steps', {
+    getCurrentFile: () => canvasToFile(canvas, buildDrinkFilename(todayKey), 'image/jpeg', 0.92)
+  });
+  renderCaptionWidget('d-caption-area', 'D', () => stateD, generateCaptionTypeD);
+}
+
+// ==================== TYPE E: JAZZ / MUSIC ====================
+
+const MUSIC_MOODS = ['しっとり夜向け', '軽やかで心地よい', '定番の名盤', '雨の日にぴったり', 'その他'];
+
+const E_STEP_TITLES = {
+  1: '写真をえらんで位置を合わせます',
+  2: 'アーティスト名と曲名を入れます',
+  3: 'ひとことメモ（書かなくてもOK）',
+  4: 'できあがり・保存と文章づくり'
+};
+
+function renderTypeEView() {
+  const totalSteps = 4;
+  const step = stateE.step;
+  $('e-step-count').textContent = `ステップ ${step} / ${totalSteps}`;
+  $('e-step-bar').style.width = `${(step / totalSteps) * 100}%`;
+  $('e-step-heading').textContent = E_STEP_TITLES[step];
+
+  document.querySelectorAll('[data-e-step]').forEach((el) => {
+    el.classList.toggle('is-active', Number(el.dataset.eStep) === step);
+  });
+
+  $('e-btn-back').textContent = step === 1 ? '最初の画面へ' : 'もどる';
+  $('e-btn-next').classList.toggle('is-hidden', step === totalSteps);
+
+  if (step === 1) renderStepE1();
+  if (step === 2) renderStepE2();
+  if (step === 3) renderStepE3();
+  if (step === 4) renderStepE4();
+
+  persistCurrentDraft();
+}
+
+function renderStepE1() {
+  const hasPhoto = Boolean(stateE.photo && stateE.photo.dataUrl);
+  $('e-photo-status').textContent = hasPhoto
+    ? '写真がえらばれています（下のわく内で指で位置を合わせられます）'
+    : 'まだ写真がえらばれていません。';
+  $('e-crop-card').classList.toggle('is-hidden', !hasPhoto);
+  if (hasPhoto) {
+    drawCropStageE();
+  }
+}
+
+async function drawCropStageE() {
+  if (!stateE.photo) return;
+  await renderMusicPhotoCanvas($('e-crop-canvas'), stateE.photo, stateE, false);
+}
+
+function renderStepE2() {
+  $('e-artist-name').value = stateE.artistName || '';
+  $('e-track-title').value = stateE.trackTitle || '';
+
+  $('e-heading-jazz').classList.toggle('is-selected', stateE.headingLabel !== 'BGM SELECTION');
+  $('e-heading-bgm').classList.toggle('is-selected', stateE.headingLabel === 'BGM SELECTION');
+
+  const moodWrap = $('e-mood-choices');
+  moodWrap.innerHTML = '';
+  MUSIC_MOODS.forEach((choice) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chip-btn';
+    if (stateE.moodChoice === choice) btn.classList.add('is-selected');
+    btn.textContent = choice === 'その他' ? 'その他（自分で入力）' : choice;
+    btn.addEventListener('click', () => {
+      stateE.moodChoice = choice;
+      if (choice !== 'その他') {
+        stateE.mood = choice;
+      } else if (MUSIC_MOODS.includes(stateE.mood)) {
+        stateE.mood = '';
+      }
+      stateE.captionDraft = '';
+      renderStepE2();
+      persistCurrentDraft();
+    });
+    moodWrap.appendChild(btn);
+  });
+
+  const customWrap = $('e-custom-mood-wrap');
+  customWrap.classList.toggle('is-hidden', stateE.moodChoice !== 'その他');
+  $('e-custom-mood').value = stateE.moodChoice === 'その他' ? (stateE.mood || '') : '';
+}
+
+function renderStepE3() {
+  $('e-memo').value = stateE.memo || '';
+}
+
+async function renderStepE4() {
+  hideMessage($('e-save-feedback'));
+  const canvas = $('canvas-e');
+  await renderMusicPhotoCanvas(canvas, stateE.photo, stateE, true);
+  renderAfterSaveGuide('e-next-steps', {
+    getCurrentFile: () => canvasToFile(canvas, buildMusicFilename(todayKey), 'image/jpeg', 0.92)
+  });
+  renderCaptionWidget('e-caption-area', 'E', () => stateE, generateCaptionTypeE);
+}
+
 // ==================== SETTINGS ====================
 
 function renderSettingsView() {
   $('set-store-en').value = settings.storeNameEn;
   $('set-store-jp').value = settings.storeNameJp;
+  $('set-instagram').value = settings.instagramHandle || '@manhattan.street.kagoshima';
   $('set-hours').value = settings.hours;
   $('set-closed').value = settings.closedDaysText;
   $('set-address').value = settings.address;
@@ -1077,6 +1317,46 @@ function renderSettingsView() {
     clearBtn.classList.add('is-hidden');
   }
   hideMessage($('settings-feedback'));
+}
+
+function bindCropStageInteractions(stageId, getPhotoFn, redrawFn) {
+  const stage = $(stageId);
+  let dragging = false;
+  let dragLastX = 0;
+  let dragLastY = 0;
+
+  stage.addEventListener('pointerdown', (e) => {
+    const photo = getPhotoFn();
+    if (!photo) return;
+    dragging = true;
+    dragLastX = e.clientX;
+    dragLastY = e.clientY;
+    stage.setPointerCapture(e.pointerId);
+  });
+
+  stage.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const photo = getPhotoFn();
+    if (!photo) return;
+    const dx = e.clientX - dragLastX;
+    const dy = e.clientY - dragLastY;
+    dragLastX = e.clientX;
+    dragLastY = e.clientY;
+    const rect = stage.getBoundingClientRect();
+    const scale = Math.max(1, rect.width / 2);
+    photo.offsetX = Math.max(-1, Math.min(1, (photo.offsetX || 0) + dx / scale));
+    photo.offsetY = Math.max(-1, Math.min(1, (photo.offsetY || 0) + dy / scale));
+    redrawFn();
+  });
+
+  const endDrag = () => {
+    if (dragging) {
+      dragging = false;
+      persistCurrentDraft();
+    }
+  };
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
 }
 
 // ==================== Event Bindings ====================
@@ -1099,6 +1379,12 @@ function bindEvents() {
     } else if (draft.type === 'C' && draft.typeC) {
       stateC = { ...createInitialTypeC(), ...draft.typeC };
       switchView('C');
+    } else if (draft.type === 'D' && draft.typeD) {
+      stateD = { ...createInitialTypeD(), ...draft.typeD };
+      switchView('D');
+    } else if (draft.type === 'E' && draft.typeE) {
+      stateE = { ...createInitialTypeE(), ...draft.typeE };
+      switchView('E');
     }
   });
 
@@ -1120,6 +1406,12 @@ function bindEvents() {
       } else if (t === 'C') {
         stateC = createInitialTypeC();
         switchView('C');
+      } else if (t === 'D') {
+        stateD = createInitialTypeD();
+        switchView('D');
+      } else if (t === 'E') {
+        stateE = createInitialTypeE();
+        switchView('E');
       }
     });
   });
@@ -1587,6 +1879,259 @@ function bindEvents() {
     }
   });
 
+  // ---- Type D Bindings ----
+  $('d-photo-file').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const res = await compressImageFile(file, 1600, 'image/jpeg', 0.9);
+      stateD.photo = {
+        dataUrl: res.dataUrl,
+        offsetX: 0,
+        offsetY: 0,
+        zoom: 1
+      };
+      renderStepD1();
+      persistCurrentDraft();
+    } catch {
+      await showConfirmDialog({
+        title: '写真を開けませんでした',
+        message: '別の写真をお試しください。',
+        okText: 'わかりました',
+        hideCancel: true
+      });
+    }
+    e.target.value = '';
+  });
+
+  bindCropStageInteractions('d-crop-stage', () => stateD.photo, drawCropStageD);
+
+  $('d-zoom-in').addEventListener('click', () => {
+    if (!stateD.photo) return;
+    stateD.photo.zoom = Math.min(2.2, (stateD.photo.zoom || 1) + 0.15);
+    drawCropStageD();
+    persistCurrentDraft();
+  });
+
+  $('d-zoom-out').addEventListener('click', () => {
+    if (!stateD.photo) return;
+    stateD.photo.zoom = Math.max(1, (stateD.photo.zoom || 1) - 0.15);
+    drawCropStageD();
+    persistCurrentDraft();
+  });
+
+  $('d-crop-reset').addEventListener('click', () => {
+    if (!stateD.photo) return;
+    stateD.photo.offsetX = 0;
+    stateD.photo.offsetY = 0;
+    stateD.photo.zoom = 1;
+    drawCropStageD();
+    persistCurrentDraft();
+  });
+
+  $('d-drink-name').addEventListener('input', (e) => {
+    stateD.drinkName = e.target.value;
+    stateD.captionDraft = '';
+    persistCurrentDraft();
+  });
+
+  $('d-short-note').addEventListener('input', (e) => {
+    stateD.shortNote = e.target.value;
+    stateD.captionDraft = '';
+    document.querySelectorAll('[data-d-note-preset]').forEach((btn) => {
+      btn.classList.toggle('is-selected', (btn.dataset.dNotePreset || '') === (stateD.shortNote || ''));
+    });
+    persistCurrentDraft();
+  });
+
+  document.querySelectorAll('[data-d-note-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      stateD.shortNote = btn.dataset.dNotePreset || '';
+      $('d-short-note').value = stateD.shortNote;
+      stateD.captionDraft = '';
+      renderStepD2();
+      persistCurrentDraft();
+    });
+  });
+
+  $('d-memo').addEventListener('input', (e) => {
+    stateD.memo = e.target.value;
+    stateD.captionDraft = '';
+    persistCurrentDraft();
+  });
+
+  $('d-save-image').addEventListener('click', async () => {
+    const filename = buildDrinkFilename(todayKey);
+    await downloadCanvasImage($('canvas-d'), filename, 'image/jpeg', 0.92);
+    showMessage($('d-save-feedback'), `「${filename}」をスマホに保存しました！下の「保存したあとの流れ」も確認してください。`);
+    markAfterSaveGuideSaved('d-next-steps');
+  });
+
+  $('d-btn-back').addEventListener('click', () => {
+    if (stateD.step <= 1) {
+      switchView('home');
+    } else {
+      stateD.step -= 1;
+      renderTypeDView();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  });
+
+  $('d-btn-next').addEventListener('click', async () => {
+    if (stateD.step === 1 && !stateD.photo) {
+      await showConfirmDialog({
+        title: '写真をえらんでください',
+        message: '「ボトルやグラスの写真をえらぶ」ボタンを押して、写真を1枚えらんでください。',
+        okText: 'わかりました',
+        hideCancel: true
+      });
+      return;
+    }
+    if (stateD.step === 2 && !stateD.drinkName.trim()) {
+      await showConfirmDialog({
+        title: 'お酒の銘柄名を入力してください',
+        message: '写真に入れるお酒の銘柄名を入力してください。',
+        okText: 'わかりました',
+        hideCancel: true
+      });
+      return;
+    }
+    if (stateD.step < 4) {
+      stateD.step += 1;
+      renderTypeDView();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  });
+
+  // ---- Type E Bindings ----
+  $('e-photo-file').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const res = await compressImageFile(file, 1600, 'image/jpeg', 0.9);
+      stateE.photo = {
+        dataUrl: res.dataUrl,
+        offsetX: 0,
+        offsetY: 0,
+        zoom: 1
+      };
+      renderStepE1();
+      persistCurrentDraft();
+    } catch {
+      await showConfirmDialog({
+        title: '写真を開けませんでした',
+        message: '別の写真をお試しください。',
+        okText: 'わかりました',
+        hideCancel: true
+      });
+    }
+    e.target.value = '';
+  });
+
+  bindCropStageInteractions('e-crop-stage', () => stateE.photo, drawCropStageE);
+
+  $('e-zoom-in').addEventListener('click', () => {
+    if (!stateE.photo) return;
+    stateE.photo.zoom = Math.min(2.2, (stateE.photo.zoom || 1) + 0.15);
+    drawCropStageE();
+    persistCurrentDraft();
+  });
+
+  $('e-zoom-out').addEventListener('click', () => {
+    if (!stateE.photo) return;
+    stateE.photo.zoom = Math.max(1, (stateE.photo.zoom || 1) - 0.15);
+    drawCropStageE();
+    persistCurrentDraft();
+  });
+
+  $('e-crop-reset').addEventListener('click', () => {
+    if (!stateE.photo) return;
+    stateE.photo.offsetX = 0;
+    stateE.photo.offsetY = 0;
+    stateE.photo.zoom = 1;
+    drawCropStageE();
+    persistCurrentDraft();
+  });
+
+  $('e-artist-name').addEventListener('input', (e) => {
+    stateE.artistName = e.target.value;
+    stateE.captionDraft = '';
+    persistCurrentDraft();
+  });
+
+  $('e-track-title').addEventListener('input', (e) => {
+    stateE.trackTitle = e.target.value;
+    stateE.captionDraft = '';
+    persistCurrentDraft();
+  });
+
+  $('e-heading-jazz').addEventListener('click', () => {
+    stateE.headingLabel = "TONIGHT'S JAZZ";
+    renderStepE2();
+    persistCurrentDraft();
+  });
+
+  $('e-heading-bgm').addEventListener('click', () => {
+    stateE.headingLabel = 'BGM SELECTION';
+    renderStepE2();
+    persistCurrentDraft();
+  });
+
+  $('e-custom-mood').addEventListener('input', (e) => {
+    stateE.mood = e.target.value;
+    stateE.captionDraft = '';
+    persistCurrentDraft();
+  });
+
+  $('e-memo').addEventListener('input', (e) => {
+    stateE.memo = e.target.value;
+    stateE.captionDraft = '';
+    persistCurrentDraft();
+  });
+
+  $('e-save-image').addEventListener('click', async () => {
+    const filename = buildMusicFilename(todayKey);
+    await downloadCanvasImage($('canvas-e'), filename, 'image/jpeg', 0.92);
+    showMessage($('e-save-feedback'), `「${filename}」をスマホに保存しました！下の「保存したあとの流れ」も確認してください。`);
+    markAfterSaveGuideSaved('e-next-steps');
+  });
+
+  $('e-btn-back').addEventListener('click', () => {
+    if (stateE.step <= 1) {
+      switchView('home');
+    } else {
+      stateE.step -= 1;
+      renderTypeEView();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  });
+
+  $('e-btn-next').addEventListener('click', async () => {
+    if (stateE.step === 1 && !stateE.photo) {
+      await showConfirmDialog({
+        title: '写真をえらんでください',
+        message: '「レコードや店内の写真をえらぶ」ボタンを押して、写真を1枚えらんでください。',
+        okText: 'わかりました',
+        hideCancel: true
+      });
+      return;
+    }
+    if (stateE.step === 2 && !stateE.trackTitle.trim() && !stateE.artistName.trim()) {
+      await showConfirmDialog({
+        title: '曲名またはアーティスト名を入力してください',
+        message: '写真に入れる曲名（またはアルバム名）かアーティスト名を入力してください。',
+        okText: 'わかりました',
+        hideCancel: true
+      });
+      return;
+    }
+    if (stateE.step < 4) {
+      stateE.step += 1;
+      renderTypeEView();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  });
+
   // ---- Settings Bindings ----
   $('set-ill-file').addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
@@ -1637,6 +2182,7 @@ function bindEvents() {
       ...settings,
       storeNameEn: $('set-store-en').value.trim() || DEFAULT_SETTINGS.storeNameEn,
       storeNameJp: $('set-store-jp').value.trim() || DEFAULT_SETTINGS.storeNameJp,
+      instagramHandle: $('set-instagram').value.trim() || DEFAULT_SETTINGS.instagramHandle,
       hours: $('set-hours').value.trim() || DEFAULT_SETTINGS.hours,
       closedDaysText: $('set-closed').value.trim() || DEFAULT_SETTINGS.closedDaysText,
       address: $('set-address').value.trim() || DEFAULT_SETTINGS.address,

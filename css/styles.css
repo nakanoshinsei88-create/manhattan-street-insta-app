@@ -26,8 +26,8 @@
   --radius-md: 12px;
   --shadow-card: 0 4px 14px rgba(45, 32, 20, 0.08);
 
-  --font-ui: "Noto Sans JP", -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
-  --font-script: "Dancing Script", "Great Vibes", cursive;
+  --font-ui: "Noto Sans JP", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  --font-script: "Dancing Script", "Great Vibes", "Brush Script MT", Georgia, cursive;
 }
 
 *,
@@ -41,11 +41,15 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
+html.is-font-large {
+  font-size: 20px;
+}
+
 body {
   margin: 0;
   padding: 0;
   font-family: var(--font-ui);
-  font-size: 18px;
+  font-size: 1rem;
   line-height: 1.65;
   color: var(--text-main);
   background-color: var(--bg-page);
@@ -90,8 +94,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 12px 16px;
+  gap: 8px;
+  padding: 10px 14px;
   background-color: #FFFFFF;
   border-bottom: 2px solid var(--border-warm);
 }
@@ -116,14 +120,18 @@ body {
 
 .brand-en {
   font-family: var(--font-script);
-  font-size: 26px;
+  font-size: clamp(19px, 5.1vw, 23px);
   font-weight: 700;
   line-height: 1.1;
   color: var(--primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .brand-jp {
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--text-muted);
   white-space: nowrap;
@@ -132,12 +140,21 @@ body {
   max-width: 100%;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.btn-header-font,
 .btn-header-settings {
   flex-shrink: 0;
-  min-height: 48px;
-  padding: 8px 18px;
+  white-space: nowrap;
+  min-height: 44px;
+  padding: 6px 10px;
   font-family: var(--font-ui);
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--text-main);
   background-color: var(--bg-soft);
@@ -146,6 +163,13 @@ body {
   cursor: pointer;
 }
 
+.btn-header-font.is-large {
+  background-color: var(--primary);
+  color: #FFFFFF;
+  border-color: var(--primary);
+}
+
+.btn-header-font:active,
 .btn-header-settings:active {
   transform: scale(0.98);
 }
@@ -171,7 +195,7 @@ body {
 
 .page-title {
   margin: 0 0 10px;
-  font-size: 26px;
+  font-size: 1.444rem;
   font-weight: 700;
   line-height: 1.35;
   color: var(--text-main);
@@ -179,7 +203,7 @@ body {
 
 .page-lead {
   margin: 0;
-  font-size: 18px;
+  font-size: 1rem;
   color: var(--text-muted);
 }
 
@@ -214,13 +238,13 @@ body {
 
 .notice-title {
   margin: 0 0 6px;
-  font-size: 19px;
+  font-size: 1.056rem;
   font-weight: 700;
 }
 
 .notice-text {
   margin: 0 0 12px;
-  font-size: 18px;
+  font-size: 1rem;
 }
 
 .notice-text:last-child {
@@ -259,7 +283,7 @@ body {
   display: inline-block;
   padding: 4px 12px;
   margin-bottom: 8px;
-  font-size: 15px;
+  font-size: 0.833rem;
   font-weight: 700;
   color: var(--primary);
   background: #FBECEF;
@@ -267,21 +291,21 @@ body {
 }
 
 .choice-title {
-  font-size: 23px;
+  font-size: 1.278rem;
   font-weight: 700;
   color: var(--text-main);
   margin-bottom: 6px;
 }
 
 .choice-desc {
-  font-size: 18px;
+  font-size: 1rem;
   color: var(--text-muted);
   margin-bottom: 12px;
 }
 
 .choice-arrow {
   display: inline-block;
-  font-size: 20px;
+  font-size: 1.111rem;
   font-weight: 700;
   color: var(--primary);
 }
@@ -296,14 +320,14 @@ body {
 
 .store-box-title {
   margin: 0 0 6px;
-  font-size: 17px;
+  font-size: 0.944rem;
   font-weight: 700;
   color: var(--text-muted);
 }
 
 .store-box-text {
   margin: 0;
-  font-size: 17px;
+  font-size: 0.944rem;
   line-height: 1.6;
 }
 
@@ -321,13 +345,13 @@ body {
 }
 
 .step-type-label {
-  font-size: 16px;
+  font-size: 0.889rem;
   font-weight: 700;
   color: var(--primary);
 }
 
 .step-count {
-  font-size: 17px;
+  font-size: 0.944rem;
   font-weight: 700;
   padding: 3px 12px;
   background: var(--bg-soft);
@@ -353,7 +377,7 @@ body {
 
 .step-title {
   margin: 0;
-  font-size: 24px;
+  font-size: 1.333rem;
   font-weight: 700;
   line-height: 1.35;
 }
@@ -375,7 +399,7 @@ body {
   min-height: 58px;
   padding: 12px 18px;
   font-family: var(--font-ui);
-  font-size: 20px;
+  font-size: 1.111rem;
   font-weight: 700;
   line-height: 1.35;
   text-align: center;
@@ -468,10 +492,11 @@ textarea:focus-visible {
 
 .btn-compact {
   width: auto;
-  min-width: 96px;
+  min-width: 90px;
   min-height: 54px;
-  padding: 10px 16px;
-  font-size: 19px;
+  padding: 10px 14px;
+  font-size: 1.056rem;
+  white-space: nowrap;
 }
 
 .btn-stack {
@@ -497,20 +522,20 @@ textarea:focus-visible {
 .field-label {
   display: block;
   margin: 0 0 8px;
-  font-size: 19px;
+  font-size: 1.056rem;
   font-weight: 700;
   color: var(--text-main);
 }
 
 .field-help {
   margin: 0 0 12px;
-  font-size: 18px;
+  font-size: 1rem;
   color: var(--text-muted);
 }
 
 .sub-heading {
   margin: 0 0 10px;
-  font-size: 21px;
+  font-size: 1.167rem;
   font-weight: 700;
   color: var(--primary);
 }
@@ -521,7 +546,7 @@ textarea:focus-visible {
   min-height: 54px;
   padding: 12px 14px;
   font-family: var(--font-ui);
-  font-size: 19px;
+  font-size: 1.056rem;
   color: var(--text-main);
   background-color: #FFFFFF;
   border: 2px solid var(--border-strong);
@@ -548,7 +573,7 @@ textarea:focus-visible {
 
 .char-hint {
   margin: 8px 0 0;
-  font-size: 16px;
+  font-size: 0.889rem;
   color: var(--text-muted);
 }
 
@@ -562,7 +587,7 @@ textarea:focus-visible {
 
 .month-display {
   text-align: center;
-  font-size: 28px;
+  font-size: 1.556rem;
   font-weight: 700;
   padding: 14px;
   background: var(--bg-soft);
@@ -585,7 +610,7 @@ textarea:focus-visible {
   min-height: 76px;
   padding: 10px 8px;
   font-family: var(--font-ui);
-  font-size: 17px;
+  font-size: 0.944rem;
   font-weight: 700;
   color: var(--text-main);
   background: #FFFFFF;
@@ -628,7 +653,7 @@ textarea:focus-visible {
   min-height: 54px;
   padding: 10px 12px;
   font-family: var(--font-ui);
-  font-size: 18px;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--text-main);
   background: #FFFFFF;
@@ -660,7 +685,7 @@ textarea:focus-visible {
 .chip-btn {
   width: auto;
   min-height: 50px;
-  font-size: 18px;
+  font-size: 1rem;
   background: var(--bg-soft);
 }
 
@@ -825,7 +850,7 @@ textarea:focus-visible {
 }
 
 .reg-item-text {
-  font-size: 18px;
+  font-size: 1rem;
   font-weight: 700;
 }
 
@@ -835,7 +860,7 @@ textarea:focus-visible {
   min-height: 44px;
   padding: 6px 14px;
   font-family: var(--font-ui);
-  font-size: 17px;
+  font-size: 0.944rem;
   font-weight: 700;
   color: var(--danger);
   background: #FFFFFF;
@@ -857,7 +882,7 @@ textarea:focus-visible {
   padding: 12px 14px;
   text-align: left;
   font-family: var(--font-ui);
-  font-size: 18px;
+  font-size: 1rem;
   font-weight: 500;
   color: var(--text-main);
   background: #FFF9E8;
@@ -960,7 +985,7 @@ textarea:focus-visible {
   flex: 1;
   min-width: 0;
   padding: 10px 6px;
-  font-size: 17px;
+  font-size: 0.944rem;
 }
 
 /* Canvas Preview Frames */
@@ -995,7 +1020,7 @@ textarea:focus-visible {
 }
 
 .pager-count {
-  font-size: 19px;
+  font-size: 1.056rem;
   font-weight: 700;
 }
 
@@ -1003,7 +1028,7 @@ textarea:focus-visible {
 .feedback-msg {
   margin: 12px 0 0;
   padding: 12px 14px;
-  font-size: 18px;
+  font-size: 1rem;
   font-weight: 700;
   color: #124E31;
   background: #E4F5EB;
@@ -1028,14 +1053,14 @@ textarea:focus-visible {
 
 .next-steps-title {
   margin: 0 0 8px;
-  font-size: 19px;
+  font-size: 1.056rem;
   font-weight: 700;
   color: var(--text-main);
 }
 
 .next-steps-note {
   margin: 8px 0 0;
-  font-size: 16px;
+  font-size: 0.889rem;
   color: var(--text-muted);
   line-height: 1.5;
 }
@@ -1055,7 +1080,7 @@ textarea:focus-visible {
   gap: 8px;
   min-height: 48px;
   padding: 8px 2px;
-  font-size: 18px;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--primary);
   cursor: pointer;
@@ -1080,7 +1105,7 @@ textarea:focus-visible {
 .guide-details-body {
   padding: 4px 0 12px;
   border-top: 1px solid var(--border-warm);
-  font-size: 17px;
+  font-size: 0.944rem;
   line-height: 1.65;
   color: var(--text-main);
 }
@@ -1092,7 +1117,7 @@ textarea:focus-visible {
 .guide-steps {
   margin: 8px 0 12px;
   padding-left: 24px;
-  font-size: 17px;
+  font-size: 0.944rem;
   line-height: 1.65;
 }
 
@@ -1119,7 +1144,7 @@ textarea:focus-visible {
   border: 2px solid #2563EB;
   border-radius: var(--radius-md);
   color: #1E3A8A;
-  font-size: 18px;
+  font-size: 1rem;
   font-weight: 700;
 }
 
@@ -1128,7 +1153,7 @@ textarea:focus-visible {
 }
 
 .prompt-details summary {
-  font-size: 17px;
+  font-size: 0.944rem;
   font-weight: 700;
   color: var(--gemini-blue);
   cursor: pointer;
@@ -1141,7 +1166,7 @@ textarea:focus-visible {
   background: #FFFFFF;
   border: 1px solid #BFDBFE;
   border-radius: 10px;
-  font-size: 15px;
+  font-size: 0.833rem;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -1167,7 +1192,7 @@ textarea:focus-visible {
 /* Dialog Modal */
 .app-dialog {
   width: calc(100% - 32px);
-  max-width: 420px;
+  max-width: 440px;
   padding: 0;
   border: 3px solid var(--primary);
   border-radius: var(--radius-lg);
@@ -1186,14 +1211,14 @@ textarea:focus-visible {
 
 .dialog-title {
   margin: 0 0 10px;
-  font-size: 22px;
+  font-size: 1.222rem;
   font-weight: 700;
   color: var(--primary);
 }
 
 .dialog-message {
   margin: 0 0 20px;
-  font-size: 19px;
+  font-size: 1.056rem;
   line-height: 1.6;
 }
 
@@ -1201,4 +1226,103 @@ textarea:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* Offline Banner */
+.offline-banner {
+  background: #FFF6E0;
+  border-color: #B45309;
+  color: #451A03;
+}
+
+/* December Year-End Hint */
+.december-note-card {
+  background: #FDF2F4;
+  border: 2px solid #C97A8A;
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  font-size: 0.944rem;
+  color: #5E1727;
+  text-align: left;
+}
+
+/* PWA Install Guide Banner & Illustrated Modal */
+.install-banner {
+  margin-top: 22px;
+  margin-bottom: 0;
+  background: #F4F9F6;
+  border-color: #2A8A58;
+}
+
+.install-dialog {
+  max-height: 88dvh;
+  overflow-y: auto;
+}
+
+.install-dialog .toggle-btn {
+  padding: 10px 6px;
+  font-size: 0.944rem;
+  white-space: nowrap;
+}
+
+.install-steps-list {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.install-step-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  background: var(--bg-soft);
+  border: 2px solid var(--border-warm);
+  border-radius: var(--radius-md);
+}
+
+.install-step-num {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #FFFFFF;
+  font-size: 1rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.install-step-content {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.944rem;
+  line-height: 1.55;
+}
+
+.install-step-diagram {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: #FFFFFF;
+  border: 2px solid var(--border-strong);
+  border-radius: 10px;
+  font-size: 0.889rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.install-step-diagram svg {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  color: #1D4ED8;
 }

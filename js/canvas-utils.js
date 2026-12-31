@@ -1,7 +1,26 @@
-// Shared Canvas drawing helpers (font readiness, rounded rects, text wrapping, image loading)
+// Shared Canvas drawing helpers (font readiness, offline font/image fallbacks, rounded rects, text wrapping)
+
+export const FONT_STACKS = {
+  script: '"Dancing Script", "Great Vibes", "Brush Script MT", "Snell Roundhand", "Apple Chancery", Georgia, cursive',
+  serif: '"Playfair Display", "Times New Roman", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif',
+  mincho: '"Shippori Mincho", "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", Georgia, serif',
+  gothic: '"Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif',
+  hand: '"Yomogi", "Klee One", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif'
+};
 
 export async function ensureCanvasFonts() {
-  if (!document.fonts || !document.fonts.ready) return;
+  if (typeof document === 'undefined' || !document.fonts || !document.fonts.ready) return;
+
+  const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  if (isOffline) {
+    // Offline: do not wait long for uncached external Google Fonts; use cached fonts or system fallbacks immediately
+    await Promise.race([
+      document.fonts.ready.catch(() => {}),
+      new Promise((resolve) => setTimeout(resolve, 200))
+    ]);
+    return;
+  }
+
   const fontSpecs = [
     '700 64px "Dancing Script"',
     '700 44px "Playfair Display"',
@@ -11,15 +30,42 @@ export async function ensureCanvasFonts() {
   ];
   const loads = fontSpecs.map((spec) => {
     try {
-      return document.fonts.load(spec);
+      return document.fonts.load(spec).catch(() => {});
     } catch {
       return Promise.resolve();
     }
   });
   await Promise.race([
-    Promise.all([document.fonts.ready, ...loads]),
-    new Promise((resolve) => setTimeout(resolve, 2500))
+    Promise.allSettled([document.fonts.ready, ...loads]),
+    new Promise((resolve) => setTimeout(resolve, 1800))
   ]);
+}
+
+export function drawPhotoFallbackPlaceholder(ctx, x, y, w, h, message = '写真を読み込めませんでした') {
+  ctx.save();
+  const grad = ctx.createLinearGradient(x, y, x, y + h);
+  grad.addColorStop(0, '#2C2420');
+  grad.addColorStop(1, '#1A1512');
+  ctx.fillStyle = grad;
+  ctx.fillRect(x, y, w, h);
+
+  const cx = x + w / 2;
+  const cy = y + h * 0.44;
+  ctx.strokeStyle = 'rgba(255, 240, 220, 0.36)';
+  ctx.lineWidth = 4;
+  drawRoundedRect(ctx, cx - 76, cy - 54, 152, 108, 16);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(255, 245, 232, 0.78)';
+  ctx.font = `700 26px ${FONT_STACKS.gothic}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.fillText(message, cx, cy + 78, w - 80);
+  ctx.restore();
 }
 
 export function loadImage(src) {
@@ -29,7 +75,9 @@ export function loadImage(src) {
       return;
     }
     const img = new Image();
-    img.crossOrigin = 'anonymous';
+    if (!src.startsWith('data:')) {
+      img.crossOrigin = 'anonymous';
+    }
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error('画像の読み込みに失敗しました'));
     img.src = src;

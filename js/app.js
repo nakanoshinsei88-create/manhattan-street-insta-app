@@ -10,6 +10,8 @@ import {
   saveDraft,
   clearDraft,
   compressImageFile,
+  loadInstallGuideDismissed,
+  saveInstallGuideDismissed,
   DEFAULT_SETTINGS
 } from './store.js';
 import {
@@ -379,6 +381,62 @@ function switchView(viewName) {
   }
 }
 
+function isRunningStandalone() {
+  return (
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+    window.navigator.standalone === true
+  );
+}
+
+let deferredInstallPrompt = null;
+
+function applyFontScale(scale) {
+  const isLarge = scale === 'large';
+  document.documentElement.classList.toggle('is-font-large', isLarge);
+
+  const headerBtn = $('btn-toggle-font-size');
+  if (headerBtn) {
+    headerBtn.classList.toggle('is-large', isLarge);
+    headerBtn.setAttribute('aria-pressed', isLarge ? 'true' : 'false');
+    headerBtn.textContent = isLarge ? '文字 大✓' : '文字 大';
+  }
+
+  const normalBtn = $('set-font-normal');
+  const largeBtn = $('set-font-large');
+  if (normalBtn && largeBtn) {
+    normalBtn.classList.toggle('is-selected', !isLarge);
+    largeBtn.classList.toggle('is-selected', isLarge);
+  }
+}
+
+function updateOnlineStatus() {
+  const banner = $('offline-banner');
+  if (!banner) return;
+  const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  banner.classList.toggle('is-hidden', !isOffline);
+}
+
+function setInstallGuideTab(tab) {
+  const isAndroid = tab === 'android';
+  $('install-tab-ios').classList.toggle('is-selected', !isAndroid);
+  $('install-tab-android').classList.toggle('is-selected', isAndroid);
+  $('install-panel-ios').classList.toggle('is-hidden', isAndroid);
+  $('install-panel-android').classList.toggle('is-hidden', !isAndroid);
+  const nativeBtn = $('btn-pwa-native-install');
+  if (nativeBtn) {
+    nativeBtn.classList.toggle('is-hidden', !(isAndroid && deferredInstallPrompt));
+  }
+}
+
+function openInstallGuide() {
+  const defaultTab = /Android/i.test(navigator.userAgent || '') ? 'android' : 'ios';
+  setInstallGuideTab(defaultTab);
+  const dialog = $('install-guide-dialog');
+  if (dialog && typeof dialog.showModal === 'function') {
+    dialog.showModal();
+  }
+}
+
 function refreshHeaderAndStoreSummary() {
   $('header-store-en').textContent = settings.storeNameEn;
   $('header-store-jp').textContent = `${settings.storeNameJp} 投稿づくり`;
@@ -392,6 +450,12 @@ function refreshHeaderAndStoreSummary() {
 
 function refreshHomeView() {
   refreshHeaderAndStoreSummary();
+  const installBanner = $('install-guide-banner');
+  if (installBanner) {
+    const showInstall = !isRunningStandalone() && !loadInstallGuideDismissed();
+    installBanner.classList.toggle('is-hidden', !showInstall);
+  }
+
   const draft = loadDraft();
   const banner = $('draft-banner');
   if (!draft) {
@@ -625,6 +689,7 @@ function renderStepA2() {
     btn.addEventListener('click', () => {
       stateA.bgMode = 'preset';
       stateA.presetMonth = m;
+      stateA.customBgOmitted = false;
       stateA.logoColor = meta.suggestedLogoColor || 'white';
       renderStepA2();
       persistCurrentDraft();
@@ -633,6 +698,10 @@ function renderStepA2() {
   }
 
   $('a-clear-custom-bg').classList.toggle('is-hidden', !(stateA.bgMode === 'custom' && stateA.customBgDataUrl));
+  $('a-custom-bg-omitted-note').classList.toggle(
+    'is-hidden',
+    !(stateA.customBgOmitted && !stateA.customBgDataUrl)
+  );
 
   $('a-logo-white').classList.toggle('is-selected', stateA.logoColor !== 'yellow');
   $('a-logo-yellow').classList.toggle('is-selected', stateA.logoColor === 'yellow');
@@ -763,6 +832,11 @@ function renderDayEditorCard(holidays) {
     btn.addEventListener('click', () => assignEventToDayA(key, evName));
     quickWrap.appendChild(btn);
   });
+
+  const yearEndBtn = $('a-special-yearend');
+  if (yearEndBtn) {
+    yearEndBtn.classList.toggle('is-hidden', Number(stateA.month) !== 12);
+  }
 }
 
 async function assignEventToDayA(dateKey, eventName) {
@@ -873,6 +947,10 @@ async function renderStepA5() {
       return canvasToFile(canvas, `${stateA.year}-${mm}_calendar.png`, 'image/png');
     }
   });
+  const decNote = $('a-december-caption-note');
+  if (decNote) {
+    decNote.classList.toggle('is-hidden', Number(stateA.month) !== 12);
+  }
   renderCaptionWidget('a-caption-area', 'A', () => stateA, generateCaptionTypeA);
 }
 
@@ -1297,6 +1375,7 @@ async function renderStepE4() {
 // ==================== SETTINGS ====================
 
 function renderSettingsView() {
+  applyFontScale(settings.fontScale);
   $('set-store-en').value = settings.storeNameEn;
   $('set-store-jp').value = settings.storeNameJp;
   $('set-instagram').value = settings.instagramHandle || '@manhattan.street.kagoshima';
@@ -1362,9 +1441,50 @@ function bindCropStageInteractions(stageId, getPhotoFn, redrawFn) {
 // ==================== Event Bindings ====================
 
 function bindEvents() {
+  // Online / Offline indicator
+  window.addEventListener('online', updateOnlineStatus);
+  window.addEventListener('offline', updateOnlineStatus);
+
+  // Capture browser install prompt when supported
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    saveInstallGuideDismissed(true);
+    refreshHomeView();
+  });
+
   // Header
   $('btn-home-logo').addEventListener('click', () => switchView('home'));
+  $('btn-toggle-font-size').addEventListener('click', () => {
+    settings.fontScale = settings.fontScale === 'large' ? 'normal' : 'large';
+    saveSettings(settings);
+    applyFontScale(settings.fontScale);
+  });
   $('btn-open-settings').addEventListener('click', () => switchView('settings'));
+
+  // Home Install Guide Banner & Modal
+  $('btn-home-open-install').addEventListener('click', () => openInstallGuide());
+  $('btn-home-dismiss-install').addEventListener('click', () => {
+    saveInstallGuideDismissed(true);
+    refreshHomeView();
+  });
+  $('install-tab-ios').addEventListener('click', () => setInstallGuideTab('ios'));
+  $('install-tab-android').addEventListener('click', () => setInstallGuideTab('android'));
+  $('install-guide-close').addEventListener('click', () => $('install-guide-dialog').close());
+  $('btn-pwa-native-install').addEventListener('click', async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    try {
+      await deferredInstallPrompt.userChoice;
+    } catch {
+      // ignore
+    }
+    deferredInstallPrompt = null;
+    $('btn-pwa-native-install').classList.add('is-hidden');
+  });
 
   // Home draft banner
   $('btn-resume-draft').addEventListener('click', () => {
@@ -1438,6 +1558,7 @@ function bindEvents() {
       const res = await compressImageFile(file, 1400, 'image/jpeg', 0.88);
       stateA.bgMode = 'custom';
       stateA.customBgDataUrl = res.dataUrl;
+      stateA.customBgOmitted = false;
       renderStepA2();
       persistCurrentDraft();
     } catch {
@@ -1454,6 +1575,7 @@ function bindEvents() {
   $('a-clear-custom-bg').addEventListener('click', () => {
     stateA.bgMode = 'preset';
     stateA.customBgDataUrl = '';
+    stateA.customBgOmitted = false;
     renderStepA2();
     persistCurrentDraft();
   });
@@ -2176,6 +2298,20 @@ function bindEvents() {
     showMessage($('settings-feedback'), 'イラストを消しました。');
   });
 
+  $('set-font-normal').addEventListener('click', () => {
+    settings.fontScale = 'normal';
+    saveSettings(settings);
+    applyFontScale('normal');
+  });
+
+  $('set-font-large').addEventListener('click', () => {
+    settings.fontScale = 'large';
+    saveSettings(settings);
+    applyFontScale('large');
+  });
+
+  $('btn-open-install-guide').addEventListener('click', () => openInstallGuide());
+
   $('settings-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const nextSettings = {
@@ -2205,6 +2341,7 @@ function bindEvents() {
     if (!ok) return;
     resetSettings();
     settings = loadSettings();
+    applyFontScale(settings.fontScale);
     refreshHeaderAndStoreSummary();
     renderSettingsView();
     showMessage($('settings-feedback'), '最初の設定にもどしました。');
@@ -2233,6 +2370,8 @@ function changeTargetMonthA(year, month) {
 // ==================== Init & Service Worker ====================
 
 function init() {
+  applyFontScale(settings.fontScale);
+  updateOnlineStatus();
   refreshHeaderAndStoreSummary();
   bindEvents();
   refreshHomeView();

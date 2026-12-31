@@ -1189,6 +1189,65 @@ textarea:focus-visible {
   margin: 0 auto;
 }
 
+/* Character Selection Card in Type A Step 4 */
+.char-select-card {
+  position: relative;
+  margin-top: 14px;
+  padding: 14px;
+  background: #F5EFE4;
+  border: 2px solid var(--border-warm);
+  border-radius: var(--radius-md);
+  text-align: center;
+  transition: border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.char-select-card.is-selected {
+  background: #FDF2F4;
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.char-select-card.is-dimmed {
+  opacity: 0.65;
+}
+
+.char-select-badge {
+  display: inline-block;
+  margin-bottom: 10px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: 0.833rem;
+  font-weight: 700;
+  color: #FFFFFF;
+  background: var(--primary);
+}
+
+.char-select-card.is-dimmed .char-select-badge {
+  background: var(--text-muted);
+}
+
+.char-select-thumb {
+  max-width: 160px;
+  margin: 0 auto;
+}
+
+.char-select-thumb img {
+  max-width: 100%;
+  max-height: 180px;
+  width: auto;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+  border-radius: 8px;
+}
+
+.char-select-note {
+  margin: 10px 0 0;
+  font-size: 0.889rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
 /* Dialog Modal */
 .app-dialog {
   width: calc(100% - 32px);

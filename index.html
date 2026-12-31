@@ -237,7 +237,7 @@
           </div>
         </div>
 
-        <!-- Step A4: Speech Bubble Message -->
+        <!-- Step A4: Speech Bubble Message & Character -->
         <div class="step-panel" data-a-step="4">
           <div class="card">
             <p class="field-label">右下の吹き出しメッセージ（ヒロコ）</p>
@@ -246,6 +246,29 @@
             <label for="a-bubble-input" class="field-label mt-md">吹き出しの文章（2行まで）</label>
             <textarea id="a-bubble-input" class="textarea-input" rows="2" maxlength="46" placeholder="例：今月も美味しいお酒をご用意しています♪"></textarea>
             <p class="char-hint" id="a-bubble-hint">文字数に合わせて、画像の中でちょうど良い大きさに調整されます。</p>
+          </div>
+
+          <div class="card">
+            <p class="field-label">左下の女性キャラクター</p>
+            <p class="field-help" id="a-char-help">登録した女性イラストを、吹き出しの左となりに表示できます。</p>
+            <div id="a-char-toggle-wrap" class="toggle-pair is-hidden">
+              <button type="button" class="toggle-btn" id="a-char-on" data-char-show="on" aria-pressed="true">表示する</button>
+              <button type="button" class="toggle-btn" id="a-char-off" data-char-show="off" aria-pressed="false">表示しない</button>
+            </div>
+            <div id="a-char-preview-card" class="char-select-card is-hidden">
+              <span id="a-char-selected-badge" class="char-select-badge">選択中</span>
+              <div class="char-select-thumb">
+                <img id="a-char-preview-img" alt="登録中の女性キャラクター">
+              </div>
+              <p id="a-char-preview-note" class="char-select-note">このイラストを吹き出しの左となりに表示します</p>
+            </div>
+            <div class="upload-box">
+              <label for="a-char-file" id="a-char-file-label" class="btn btn-secondary btn-file-label">
+                スマホから女性イラストをえらぶ
+              </label>
+              <input type="file" id="a-char-file" class="sr-only" accept="image/*">
+              <p id="a-char-feedback" class="feedback-msg is-hidden" role="status"></p>
+            </div>
           </div>
         </div>
 
@@ -728,8 +751,8 @@
           </div>
 
           <div class="card">
-            <p class="field-label">「お休み・お知らせ」に載せる女性イラスト</p>
-            <p class="field-help">赤毛・黒ドレスの女性イラスト画像をスマホから登録できます（透明な背景のPNG画像がおすすめです）。</p>
+            <p class="field-label">カレンダー・お知らせに載せる女性キャラクター</p>
+            <p class="field-help">赤毛・黒ドレスの女性イラスト画像をスマホから登録できます。「毎月の営業カレンダー」と「お休み・お知らせ」の両方に表示されます（透明な背景のPNG画像がおすすめです）。</p>
             <div id="set-ill-preview-wrap" class="ill-preview-wrap is-hidden">
               <img id="set-ill-preview" alt="登録中の女性イラスト">
             </div>

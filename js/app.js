@@ -6,6 +6,7 @@ import {
   resetSettings,
   loadWomanIllustration,
   saveWomanIllustration,
+  compressAndSaveWomanIllustration,
   loadDraft,
   saveDraft,
   clearDraft,
@@ -44,6 +45,11 @@ import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js';
 let settings = loadSettings();
 let womanIllustration = loadWomanIllustration();
 
+function getCurrentWomanIllustration() {
+  womanIllustration = loadWomanIllustration();
+  return womanIllustration;
+}
+
 const nextMonth = getNextMonthYearMonth();
 const todayKey = getTodayDateKey();
 
@@ -58,6 +64,7 @@ function createInitialTypeA(ym = nextMonth) {
     customBgDataUrl: '',
     logoColor: meta.suggestedLogoColor || 'white',
     showHoursPill: true,
+    showWomanIllustration: true,
     closedOverrides: {},
     events: {},
     specialDays: {},
@@ -613,7 +620,7 @@ const A_STEP_TITLES = {
   1: 'いつのカレンダーにしますか？',
   2: '背景と上の文字をえらびます',
   3: 'お休みとイベントを入れます',
-  4: '右下の吹き出しを入れます',
+  4: '吹き出しと女性キャラクター',
   5: 'できあがり・保存と文章づくり'
 };
 
@@ -935,14 +942,66 @@ function renderStepA4() {
   });
 
   $('a-bubble-input').value = stateA.bubbleText || '';
+
+  // Female character UI (defaults to ON & selected when an image is registered)
+  const currentChar = getCurrentWomanIllustration();
+  const hasChar = Boolean(currentChar);
+  const isShown = stateA.showWomanIllustration !== false;
+
+  const toggleWrap = $('a-char-toggle-wrap');
+  const previewCard = $('a-char-preview-card');
+  const helpEl = $('a-char-help');
+  const fileLabel = $('a-char-file-label');
+
+  if (hasChar) {
+    helpEl.textContent = '登録済みの女性イラストを、吹き出しの左となりに自動で表示します。';
+    toggleWrap.classList.remove('is-hidden');
+    previewCard.classList.remove('is-hidden');
+
+    $('a-char-on').classList.toggle('is-selected', isShown);
+    $('a-char-on').setAttribute('aria-pressed', isShown ? 'true' : 'false');
+    $('a-char-off').classList.toggle('is-selected', !isShown);
+    $('a-char-off').setAttribute('aria-pressed', !isShown ? 'true' : 'false');
+
+    $('a-char-preview-img').src = currentChar;
+    previewCard.classList.toggle('is-selected', isShown);
+    previewCard.classList.toggle('is-dimmed', !isShown);
+    $('a-char-selected-badge').textContent = isShown ? '選択中' : '非表示中';
+    $('a-char-preview-note').textContent = isShown
+      ? 'このイラストを吹き出しの左となりに表示します'
+      : 'いまは「表示しない」がえらばれています';
+    fileLabel.textContent = '別の女性イラストに変える';
+  } else {
+    helpEl.textContent = 'まだ女性イラストが登録されていません。スマホから画像をえらぶと、吹き出しの左となりに表示できます（透明な背景のPNG画像がおすすめです）。';
+    toggleWrap.classList.add('is-hidden');
+    previewCard.classList.add('is-hidden');
+    fileLabel.textContent = 'スマホから女性イラストをえらぶ';
+  }
+}
+
+let typeARenderSeq = 0;
+let typeARenderPromise = Promise.resolve();
+
+function renderTypeACanvasNow() {
+  const seq = ++typeARenderSeq;
+  const canvas = $('canvas-a');
+  const currentChar = getCurrentWomanIllustration();
+  const task = renderCalendarCanvas(canvas, stateA, settings, currentChar).then(() => {
+    if (seq !== typeARenderSeq) {
+      return typeARenderPromise;
+    }
+  });
+  typeARenderPromise = task;
+  return task;
 }
 
 async function renderStepA5() {
   const canvas = $('canvas-a');
   hideMessage($('a-save-feedback'));
-  await renderCalendarCanvas(canvas, stateA, settings);
+  await renderTypeACanvasNow();
   renderAfterSaveGuide('a-next-steps', {
-    getCurrentFile: () => {
+    getCurrentFile: async () => {
+      await renderTypeACanvasNow();
       const mm = String(stateA.month).padStart(2, '0');
       return canvasToFile(canvas, `${stateA.year}-${mm}_calendar.png`, 'image/png');
     }
@@ -1163,7 +1222,7 @@ function renderStepC1() {
     btn.classList.toggle('is-selected', btn.dataset.cKind === stateC.noticeKind);
   });
   $('c-title').value = stateC.title || '';
-  $('c-illustration-notice').classList.toggle('is-hidden', Boolean(womanIllustration));
+  $('c-illustration-notice').classList.toggle('is-hidden', Boolean(getCurrentWomanIllustration()));
 }
 
 function renderStepC2() {
@@ -1176,9 +1235,10 @@ function renderStepC2() {
 async function renderStepC3() {
   hideMessage($('c-save-feedback'));
   const canvas = $('canvas-c');
-  await renderNoticeCanvas(canvas, stateC, settings, womanIllustration);
+  await renderNoticeCanvas(canvas, stateC, settings, getCurrentWomanIllustration());
   renderAfterSaveGuide('c-next-steps', {
-    getCurrentFile: () => {
+    getCurrentFile: async () => {
+      await renderNoticeCanvas(canvas, stateC, settings, getCurrentWomanIllustration());
       const datePart = stateC.startDate || todayKey;
       return canvasToFile(canvas, `${datePart}_notice.png`, 'image/png');
     }
@@ -1387,8 +1447,9 @@ function renderSettingsView() {
 
   const wrap = $('set-ill-preview-wrap');
   const clearBtn = $('set-ill-clear');
-  if (womanIllustration) {
-    $('set-ill-preview').src = womanIllustration;
+  const currentChar = getCurrentWomanIllustration();
+  if (currentChar) {
+    $('set-ill-preview').src = currentChar;
     wrap.classList.remove('is-hidden');
     clearBtn.classList.remove('is-hidden');
   } else {
@@ -1654,12 +1715,62 @@ function bindEvents() {
     persistCurrentDraft();
   });
 
+  $('a-char-on').addEventListener('click', () => {
+    stateA.showWomanIllustration = true;
+    renderStepA4();
+    persistCurrentDraft();
+  });
+
+  $('a-char-off').addEventListener('click', () => {
+    stateA.showWomanIllustration = false;
+    renderStepA4();
+    persistCurrentDraft();
+  });
+
+  $('a-char-file').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    hideMessage($('a-char-feedback'));
+    try {
+      const res = await compressAndSaveWomanIllustration(file);
+      if (res.ok) {
+        womanIllustration = res.dataUrl;
+        stateA.showWomanIllustration = true;
+        renderStepA4();
+        persistCurrentDraft();
+        showMessage($('a-char-feedback'), '女性イラストを登録しました！吹き出しの左となりに表示されます。');
+      } else {
+        await showConfirmDialog({
+          title: '画像が大きすぎます',
+          message: 'もう少し小さいサイズの画像でお試しください。',
+          okText: 'わかりました',
+          hideCancel: true
+        });
+      }
+    } catch {
+      await showConfirmDialog({
+        title: '画像を開けませんでした',
+        message: '別のイラスト画像をお試しください。',
+        okText: 'わかりました',
+        hideCancel: true
+      });
+    }
+    e.target.value = '';
+  });
+
   $('a-save-image').addEventListener('click', async () => {
-    const mm = String(stateA.month).padStart(2, '0');
-    const filename = `${stateA.year}-${mm}_calendar.png`;
-    await downloadCanvasImage($('canvas-a'), filename, 'image/png');
-    showMessage($('a-save-feedback'), `「${filename}」をスマホに保存しました！下の「保存したあとの流れ」も確認してください。`);
-    markAfterSaveGuideSaved('a-next-steps');
+    const btn = $('a-save-image');
+    btn.disabled = true;
+    try {
+      await renderTypeACanvasNow();
+      const mm = String(stateA.month).padStart(2, '0');
+      const filename = `${stateA.year}-${mm}_calendar.png`;
+      await downloadCanvasImage($('canvas-a'), filename, 'image/png');
+      showMessage($('a-save-feedback'), `「${filename}」をスマホに保存しました！下の「保存したあとの流れ」も確認してください。`);
+      markAfterSaveGuideSaved('a-next-steps');
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   $('a-btn-back').addEventListener('click', () => {
@@ -1976,11 +2087,19 @@ function bindEvents() {
   });
 
   $('c-save-image').addEventListener('click', async () => {
-    const datePart = stateC.startDate || todayKey;
-    const filename = `${datePart}_notice.png`;
-    await downloadCanvasImage($('canvas-c'), filename, 'image/png');
-    showMessage($('c-save-feedback'), `「${filename}」をスマホに保存しました！下の「保存したあとの流れ」も確認してください。`);
-    markAfterSaveGuideSaved('c-next-steps');
+    const btn = $('c-save-image');
+    btn.disabled = true;
+    try {
+      const canvas = $('canvas-c');
+      await renderNoticeCanvas(canvas, stateC, settings, getCurrentWomanIllustration());
+      const datePart = stateC.startDate || todayKey;
+      const filename = `${datePart}_notice.png`;
+      await downloadCanvasImage(canvas, filename, 'image/png');
+      showMessage($('c-save-feedback'), `「${filename}」をスマホに保存しました！下の「保存したあとの流れ」も確認してください。`);
+      markAfterSaveGuideSaved('c-next-steps');
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   $('c-btn-back').addEventListener('click', () => {
@@ -2259,12 +2378,12 @@ function bindEvents() {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     try {
-      const res = await compressImageFile(file, 1000, 'image/png');
-      const ok = saveWomanIllustration(res.dataUrl);
-      if (ok) {
+      const res = await compressAndSaveWomanIllustration(file);
+      if (res.ok) {
         womanIllustration = res.dataUrl;
+        stateA.showWomanIllustration = true;
         renderSettingsView();
-        showMessage($('settings-feedback'), '女性イラストを登録しました！');
+        showMessage($('settings-feedback'), '女性イラストを登録しました！（カレンダーとお知らせの両方に表示されます）');
       } else {
         await showConfirmDialog({
           title: '画像が大きすぎます',

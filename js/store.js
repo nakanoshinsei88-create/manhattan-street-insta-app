@@ -191,3 +191,19 @@ export function compressImageFile(file, maxDimension = 1400, outputType = 'image
     reader.readAsDataURL(file);
   });
 }
+
+/**
+ * Compress and persist woman illustration PNG to localStorage, automatically stepping down size if quota is tight
+ */
+export async function compressAndSaveWomanIllustration(file) {
+  const dimensions = [1000, 720, 520];
+  let lastDataUrl = '';
+  for (const dim of dimensions) {
+    const res = await compressImageFile(file, dim, 'image/png');
+    lastDataUrl = res.dataUrl;
+    if (saveWomanIllustration(res.dataUrl)) {
+      return { ok: true, dataUrl: res.dataUrl, width: res.width, height: res.height };
+    }
+  }
+  return { ok: false, dataUrl: lastDataUrl };
+}

@@ -2,13 +2,37 @@
 
 import { ENGLISH_MONTHS, getJapaneseHolidaysForYear, getDefaultClosedInfo, toDateKey } from './holidays.js';
 import { SEASONAL_META, drawSeasonalBackground } from './backgrounds.js';
-import { FONT_STACKS, ensureCanvasFonts, loadImage, drawRoundedRect, drawImageCover, fitTextToBox } from './canvas-utils.js';
+import {
+  FONT_STACKS,
+  ensureCanvasFonts,
+  loadImage,
+  hasImageTransparency,
+  drawRoundedRect,
+  drawImageCover,
+  fitTextToBox
+} from './canvas-utils.js';
+import { loadWomanIllustration } from './store.js';
 
 export const TYPE_A_WIDTH = 1080;
 export const TYPE_A_HEIGHT = 1350;
 
-export async function renderCalendarCanvas(canvas, state, settings) {
-  await ensureCanvasFonts();
+export async function renderCalendarCanvas(canvas, state, settings, womanIllustrationDataUrl) {
+  const shouldShowCharacter = state.showWomanIllustration !== false;
+  const resolvedCharacterSrc = womanIllustrationDataUrl !== undefined
+    ? womanIllustrationDataUrl
+    : (state.womanIllustration !== undefined ? state.womanIllustration : loadWomanIllustration());
+  const characterSrc = shouldShowCharacter && resolvedCharacterSrc ? String(resolvedCharacterSrc) : '';
+
+  // Wait for fonts and all async images (custom background + character) before painting
+  const [, bgImg, characterImg] = await Promise.all([
+    ensureCanvasFonts(),
+    state.bgMode === 'custom' && state.customBgDataUrl
+      ? loadImage(state.customBgDataUrl).catch(() => null)
+      : Promise.resolve(null),
+    characterSrc
+      ? loadImage(characterSrc).catch(() => null)
+      : Promise.resolve(null)
+  ]);
 
   canvas.width = TYPE_A_WIDTH;
   canvas.height = TYPE_A_HEIGHT;
@@ -21,13 +45,8 @@ export async function renderCalendarCanvas(canvas, state, settings) {
 
   // 1. Background (custom photo or seasonal preset)
   ctx.clearRect(0, 0, TYPE_A_WIDTH, TYPE_A_HEIGHT);
-  if (state.bgMode === 'custom' && state.customBgDataUrl) {
-    try {
-      const bgImg = await loadImage(state.customBgDataUrl);
-      drawImageCover(ctx, bgImg, 0, 0, TYPE_A_WIDTH, TYPE_A_HEIGHT, 0, 0, 1);
-    } catch {
-      drawSeasonalBackground(ctx, TYPE_A_WIDTH, TYPE_A_HEIGHT, presetMonth);
-    }
+  if (bgImg) {
+    drawImageCover(ctx, bgImg, 0, 0, TYPE_A_WIDTH, TYPE_A_HEIGHT, 0, 0, 1);
   } else {
     drawSeasonalBackground(ctx, TYPE_A_WIDTH, TYPE_A_HEIGHT, presetMonth);
   }
@@ -159,7 +178,7 @@ export async function renderCalendarCanvas(canvas, state, settings) {
   const rows = Math.ceil(totalSlots / 7); // 4, 5, or 6
 
   const gridTopY = headerY + headerH + 14;
-  const gridBottomY = 1112;
+  const gridBottomY = 1094;
   const availH = gridBottomY - gridTopY;
   const cellH = (availH - rowGap * (rows - 1)) / rows;
 
@@ -362,10 +381,10 @@ export async function renderCalendarCanvas(canvas, state, settings) {
   // 6. Bottom-right speech bubble (pink-to-yellow gradient, handwritten font, + "ヒロコ")
   const bubbleText = (state.bubbleText || '').trim();
   if (bubbleText) {
-    const bx = 300;
-    const by = 1134;
-    const bw = TYPE_A_WIDTH - 44 - bx; // 736px
-    const bh = 176;
+    const bx = 304;
+    const by = 1126;
+    const bw = TYPE_A_WIDTH - 44 - bx; // 732px
+    const bh = 186;
 
     ctx.save();
     // Bubble gradient
@@ -387,12 +406,12 @@ export async function renderCalendarCanvas(canvas, state, settings) {
     drawRoundedRect(ctx, bx, by, bw, bh, 34);
     ctx.stroke();
 
-    // Cute speech bubble pointer tail on left edge (drawn cleanly over border edge)
+    // Cute speech bubble pointer tail on left edge pointing toward character (tip at x=280)
     ctx.fillStyle = '#FFE0E9';
     ctx.beginPath();
-    ctx.moveTo(bx + 18, by + 56);
-    ctx.lineTo(bx - 24, by + 44);
-    ctx.lineTo(bx + 12, by + 92);
+    ctx.moveTo(bx + 14, by + 64);
+    ctx.lineTo(bx - 24, by + 56);
+    ctx.lineTo(bx + 14, by + 100);
     ctx.closePath();
     ctx.fill();
 
@@ -443,6 +462,67 @@ export async function renderCalendarCanvas(canvas, state, settings) {
     ctx.fillText('ヒロコ', bx + bw - 28, by + bh - 14);
     ctx.restore();
   }
+
+  // 7. Bottom-left female character illustration (left of speech bubble, never overlapping calendar or bubble)
+  if (characterImg) {
+    drawCalendarCharacter(ctx, characterImg);
+  }
+}
+
+function drawCalendarCharacter(ctx, img) {
+  const iw = img.naturalWidth || img.width;
+  const ih = img.naturalHeight || img.height;
+  if (!iw || !ih) return;
+
+  // Bounded strictly below calendar gridBottomY (1094) and strictly left of speech bubble tail tip (280)
+  const areaX = 36;
+  const areaY = 1104;
+  const areaW = 236; // x: 36..272
+  const areaH = 232; // y: 1104..1336
+
+  const scale = Math.min(areaW / iw, areaH / ih);
+  const drawW = iw * scale;
+  const drawH = ih * scale;
+
+  // Gently bias toward the speech bubble while maintaining clear separation
+  const dx = areaX + (areaW - drawW) * 0.6;
+  // Ground portrait/full-body characters near the bottom; center shorter images cleanly beside the bubble
+  const dy = drawH >= areaH * 0.86
+    ? areaY + (areaH - drawH)
+    : areaY + (areaH - drawH) * 0.55;
+
+  const isTransparent = hasImageTransparency(img);
+
+  ctx.save();
+  if (isTransparent) {
+    // Transparent PNG: composite directly with subtle drop shadow
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 4;
+    ctx.drawImage(img, dx, dy, drawW, drawH);
+  } else {
+    // Opaque / backgrounded image: preserve original aspect ratio inside a soft rounded frame
+    const radius = Math.min(22, drawW * 0.14, drawH * 0.14);
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.24)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 4;
+    ctx.fillStyle = '#FFFFFF';
+    drawRoundedRect(ctx, dx, dy, drawW, drawH, radius);
+    ctx.fill();
+
+    ctx.shadowColor = 'transparent';
+    ctx.save();
+    drawRoundedRect(ctx, dx, dy, drawW, drawH, radius);
+    ctx.clip();
+    ctx.drawImage(img, dx, dy, drawW, drawH);
+    ctx.restore();
+
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    drawRoundedRect(ctx, dx, dy, drawW, drawH, radius);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function drawHolidayBadge(ctx, cellX, cellY, cellW) {

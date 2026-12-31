@@ -75,13 +75,60 @@ export function loadImage(src) {
       return;
     }
     const img = new Image();
-    if (!src.startsWith('data:')) {
+    if (!src.startsWith('data:') && !src.startsWith('blob:')) {
       img.crossOrigin = 'anonymous';
     }
-    img.onload = () => resolve(img);
+    const finalize = () => {
+      const iw = img.naturalWidth || img.width;
+      const ih = img.naturalHeight || img.height;
+      if (!iw || !ih) {
+        reject(new Error('画像のサイズが不正です'));
+        return;
+      }
+      if (typeof img.decode === 'function') {
+        img.decode().then(() => resolve(img), () => resolve(img));
+      } else {
+        resolve(img);
+      }
+    };
+    img.onload = finalize;
     img.onerror = () => reject(new Error('画像の読み込みに失敗しました'));
     img.src = src;
   });
+}
+
+/**
+ * Detect whether a loaded image contains transparent pixels (e.g. cutout PNG)
+ * Falls back to true if pixel inspection is unavailable.
+ */
+export function hasImageTransparency(img) {
+  try {
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    if (!iw || !ih || typeof document === 'undefined') return true;
+
+    const sampleW = Math.min(48, iw);
+    const sampleH = Math.min(48, ih);
+    const probe = document.createElement('canvas');
+    probe.width = sampleW;
+    probe.height = sampleH;
+    const pctx = probe.getContext('2d', { willReadFrequently: true });
+    if (!pctx) return true;
+
+    pctx.clearRect(0, 0, sampleW, sampleH);
+    pctx.drawImage(img, 0, 0, sampleW, sampleH);
+    const data = pctx.getImageData(0, 0, sampleW, sampleH).data;
+
+    // Check corners and edge pixels first, then scan for any semi/fully transparent pixel
+    for (let i = 3; i < data.length; i += 4) {
+      if (data[i] < 245) {
+        return true;
+      }
+    }
+    return false;
+  } catch {
+    return true;
+  }
 }
 
 export function drawRoundedRect(ctx, x, y, w, h, r) {

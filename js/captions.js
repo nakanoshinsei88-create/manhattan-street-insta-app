@@ -14,14 +14,49 @@ function getHashtagsForEvent(eventName) {
   return '#天文館 #天文館バー #1人飲み #シャンパン #ワイン';
 }
 
+function isYearEndClosureLabel(label) {
+  const txt = (label || '').trim();
+  return /年末|年始|冬期|冬季|正月|大晦日|休業|休み/.test(txt);
+}
+
+function summarizeYearEndClosures(specialEntries) {
+  const closures = specialEntries.filter((item) => isYearEndClosureLabel(item.label));
+  if (closures.length === 0) return '';
+
+  const dates = closures.map((c) => c.dateKey).sort();
+  if (dates.length === 1) {
+    return `${formatMonthDayJP(dates[0])}（${closures[0].label}）`;
+  }
+
+  // Check if dates are consecutive
+  let consecutive = true;
+  for (let i = 1; i < dates.length; i++) {
+    const prev = parseDateKey(dates[i - 1]);
+    const curr = parseDateKey(dates[i]);
+    if (!prev || !curr) {
+      consecutive = false;
+      break;
+    }
+    const prevMs = Date.UTC(prev.year, prev.month - 1, prev.day);
+    const currMs = Date.UTC(curr.year, curr.month - 1, curr.day);
+    if (currMs - prevMs !== 86400000) {
+      consecutive = false;
+      break;
+    }
+  }
+
+  if (consecutive) {
+    return `${formatMonthDayJP(dates[0])}〜${formatMonthDayJP(dates[dates.length - 1])}`;
+  }
+  return dates.map((d) => formatMonthDayJP(d)).join('・');
+}
+
 export function generateCaptionTypeA(state, settings) {
   const month = Number(state.month) || 1;
   const meta = SEASONAL_META[month] || SEASONAL_META[1];
 
   const lines = [];
   lines.push(`${meta.emoji} ${month}月の営業日カレンダーです。`);
-  lines.push('');
-  lines.push(meta.seasonGreeting);
   lines.push('');
 
   // Collect events and special days sorted by day
@@ -34,6 +69,38 @@ export function generateCaptionTypeA(state, settings) {
     .map(([dateKey, obj]) => ({ dateKey, label: obj.label.trim(), kind: 'special' }));
 
   const combined = [...eventEntries, ...specialEntries].sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+
+  if (month === 12) {
+    lines.push('今年も残すところあとわずかとなりました。');
+    lines.push(`本年も${settings.storeNameJp}へ温かいご愛顧を賜り、心より感謝申し上げます。`);
+    lines.push('');
+
+    if (combined.length > 0) {
+      lines.push('【12月の予定】');
+      for (const item of combined) {
+        lines.push(`・${formatMonthDayJP(item.dateKey)}：${item.label}`);
+      }
+      lines.push('');
+    }
+
+    const closureSummary = summarizeYearEndClosures(specialEntries);
+    if (closureSummary) {
+      lines.push(`誠に勝手ながら、年末年始は ${closureSummary} にお休みをいただきます。`);
+      lines.push('お客さまにはご不便をおかけいたしますが、何卒よろしくお願い申し上げます。');
+    } else {
+      lines.push('年末年始の休業日程につきましては、決まり次第改めてご案内いたします。');
+      lines.push('新年も変わらぬお引き立てを賜りますよう、よろしくお願い申し上げます。');
+    }
+    lines.push('');
+    lines.push(`通常定休日は${settings.closedDaysText}、営業時間は${settings.hours}となっております。`);
+    lines.push('');
+    lines.push('一年の締めくくりに、美味しいお酒と心地よい音楽でほっと一息つきにいらしてください。');
+    lines.push('皆さまのお越しを心よりお待ちしております。');
+    return lines.join('\n');
+  }
+
+  lines.push(meta.seasonGreeting);
+  lines.push('');
 
   if (combined.length > 0) {
     lines.push(`【${month}月の予定】`);
@@ -231,6 +298,19 @@ export function generateGeminiPrompt(type, state, settings) {
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([d, v]) => `  - ${formatMonthDayJP(d)}：${v.label.trim()}`);
 
+    const structureLines = month === 12
+      ? [
+          '1. 「12月の営業日カレンダーです。」＋今年一年のご愛顧への丁寧な年末のご挨拶',
+          '2. 12月のイベントや特別な予定をわかりやすく箇条書きで紹介',
+          '3. 年末年始の休業日程（未設定の場合は「決まり次第ご案内」＋新年のご挨拶）を記載した少し長めの丁寧な案内',
+          '4. 営業時間・定休日の案内と「皆さまのお越しを心よりお待ちしております。」で温かく結ぶ'
+        ]
+      : [
+          `1. 「${month}月の営業日カレンダーです。」＋季節の一文`,
+          '2. イベントや特別な予定をわかりやすく箇条書きで紹介',
+          '3. 「皆さまのお越しを心よりお待ちしております。」で温かく結ぶ'
+        ];
+
     return [
       ...commonRules,
       '・季節の絵文字は冒頭付近に1個だけ使う',
@@ -243,9 +323,7 @@ export function generateGeminiPrompt(type, state, settings) {
       ...(state.bubbleText ? [`・画像に入れた一言（参考）：${state.bubbleText}`] : []),
       '',
       '【文章の構成】',
-      `1. 「${month}月の営業日カレンダーです。」＋季節の一文`,
-      '2. イベントや特別な予定をわかりやすく箇条書きで紹介',
-      '3. 「皆さまのお越しを心よりお待ちしております。」で温かく結ぶ',
+      ...structureLines,
       '',
       'そのままInstagramにコピーして使える文章だけを出力してください。'
     ].join('\n');

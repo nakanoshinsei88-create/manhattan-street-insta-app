@@ -3,6 +3,7 @@
 const SETTINGS_KEY = 'ms_insta_settings_v1';
 const DRAFT_KEY = 'ms_insta_draft_v1';
 const ILLUSTRATION_KEY = 'ms_insta_woman_illustration_v1';
+const INSTALL_GUIDE_KEY = 'ms_insta_install_guide_dismissed_v1';
 
 export const DEFAULT_SETTINGS = {
   storeNameEn: 'Manhattan Street',
@@ -13,8 +14,30 @@ export const DEFAULT_SETTINGS = {
   address: '鹿児島市千日町9-21 第2ウエノビル2階',
   phone: '099-222-3939',
   gemUrl: '',
-  regularEvents: ['ワイン会', '日本酒会', 'ほろ酔い会']
+  regularEvents: ['ワイン会', '日本酒会', 'ほろ酔い会'],
+  fontScale: 'normal'
 };
+
+export function loadInstallGuideDismissed() {
+  try {
+    return localStorage.getItem(INSTALL_GUIDE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveInstallGuideDismissed(dismissed) {
+  try {
+    if (dismissed) {
+      localStorage.setItem(INSTALL_GUIDE_KEY, '1');
+    } else {
+      localStorage.removeItem(INSTALL_GUIDE_KEY);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function loadSettings() {
   try {

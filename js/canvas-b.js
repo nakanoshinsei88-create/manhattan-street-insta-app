@@ -1,7 +1,14 @@
 // Type B: Event Report Photo Canvas Renderer (1080 x 1080 JPEG)
 
 import { formatDotDateJP } from './holidays.js';
-import { ensureCanvasFonts, loadImage, drawRoundedRect, drawImageCover } from './canvas-utils.js';
+import {
+  FONT_STACKS,
+  ensureCanvasFonts,
+  loadImage,
+  drawRoundedRect,
+  drawImageCover,
+  drawPhotoFallbackPlaceholder
+} from './canvas-utils.js';
 
 export const TYPE_B_SIZE = 1080;
 
@@ -30,8 +37,10 @@ export async function renderEventPhotoCanvas(canvas, photoItem, state, showLabel
         photoItem.zoom || 1
       );
     } catch {
-      // Fallback dark canvas if image fails
+      drawPhotoFallbackPlaceholder(ctx, 0, 0, TYPE_B_SIZE, TYPE_B_SIZE, '写真を表示できませんでした');
     }
+  } else {
+    drawPhotoFallbackPlaceholder(ctx, 0, 0, TYPE_B_SIZE, TYPE_B_SIZE, '写真がえらばれていません');
   }
 
   if (!showLabel) {
@@ -44,7 +53,7 @@ export async function renderEventPhotoCanvas(canvas, photoItem, state, showLabel
   ctx.save();
   // Measure Line 1 (date)
   const dateFontSize = 32;
-  ctx.font = `700 ${dateFontSize}px "Noto Sans JP", sans-serif`;
+  ctx.font = `700 ${dateFontSize}px ${FONT_STACKS.gothic}`;
   const dateW = ctx.measureText(dateLine).width;
 
   // Auto-fit Line 2 (event name) up to max inner width
@@ -52,7 +61,7 @@ export async function renderEventPhotoCanvas(canvas, photoItem, state, showLabel
   let eventFontSize = 44;
   let eventW = 0;
   while (eventFontSize >= 26) {
-    ctx.font = `700 ${eventFontSize}px "Noto Sans JP", sans-serif`;
+    ctx.font = `700 ${eventFontSize}px ${FONT_STACKS.gothic}`;
     eventW = ctx.measureText(eventLine).width;
     if (eventW <= maxInnerW) break;
     eventFontSize -= 2;
@@ -83,10 +92,10 @@ export async function renderEventPhotoCanvas(canvas, photoItem, state, showLabel
   ctx.textBaseline = 'top';
 
   const centerX = boxX + boxW / 2;
-  ctx.font = `700 ${dateFontSize}px "Noto Sans JP", sans-serif`;
+  ctx.font = `700 ${dateFontSize}px ${FONT_STACKS.gothic}`;
   ctx.fillText(dateLine, centerX, boxY + padY, boxW - padX);
 
-  ctx.font = `700 ${eventFontSize}px "Noto Sans JP", sans-serif`;
+  ctx.font = `700 ${eventFontSize}px ${FONT_STACKS.gothic}`;
   ctx.fillText(eventLine, centerX, boxY + padY + dateFontSize + lineGap, boxW - padX);
   ctx.restore();
 }

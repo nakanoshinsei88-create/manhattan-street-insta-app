@@ -2,7 +2,7 @@
 
 import { ENGLISH_MONTHS, getJapaneseHolidaysForYear, getDefaultClosedInfo, toDateKey } from './holidays.js';
 import { SEASONAL_META, drawSeasonalBackground } from './backgrounds.js';
-import { ensureCanvasFonts, loadImage, drawRoundedRect, drawImageCover, fitTextToBox } from './canvas-utils.js';
+import { FONT_STACKS, ensureCanvasFonts, loadImage, drawRoundedRect, drawImageCover, fitTextToBox } from './canvas-utils.js';
 
 export const TYPE_A_WIDTH = 1080;
 export const TYPE_A_HEIGHT = 1350;
@@ -43,7 +43,7 @@ export async function renderCalendarCanvas(canvas, state, settings) {
   if (state.showHoursPill !== false && settings.hours) {
     const pillText = `営業時間 ${settings.hours}`;
     ctx.save();
-    ctx.font = '700 24px "Noto Sans JP", sans-serif';
+    ctx.font = `700 24px ${FONT_STACKS.gothic}`;
     const textW = ctx.measureText(pillText).width;
     const pillW = Math.min(400, Math.max(240, textW + 48));
     const pillH = 52;
@@ -68,7 +68,7 @@ export async function renderCalendarCanvas(canvas, state, settings) {
   // 3. Top store logo in cursive (white or yellow)
   ctx.save();
   const logoColor = state.logoColor === 'yellow' ? '#FFE47A' : '#FFFFFF';
-  ctx.font = '700 72px "Dancing Script", "Great Vibes", cursive';
+  ctx.font = `700 72px ${FONT_STACKS.script}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
@@ -84,10 +84,10 @@ export async function renderCalendarCanvas(canvas, state, settings) {
   const monthStr = String(month);
   const yearStr = String(year);
 
-  ctx.font = '700 132px "Playfair Display", Georgia, serif';
+  ctx.font = `700 132px ${FONT_STACKS.serif}`;
   const numW = ctx.measureText(monthStr).width;
 
-  ctx.font = '700 54px "Playfair Display", Georgia, serif';
+  ctx.font = `700 54px ${FONT_STACKS.serif}`;
   const engW = ctx.measureText(engMonth).width;
 
   const gap = 24;
@@ -96,7 +96,7 @@ export async function renderCalendarCanvas(canvas, state, settings) {
   const centerY = 232;
 
   // Huge month number: white fill with bold red/seasonal outline
-  ctx.font = '700 132px "Playfair Display", Georgia, serif';
+  ctx.font = `700 132px ${FONT_STACKS.serif}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
@@ -115,10 +115,10 @@ export async function renderCalendarCanvas(canvas, state, settings) {
   ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
   ctx.shadowBlur = 10;
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 52px "Playfair Display", Georgia, serif';
+  ctx.font = `700 52px ${FONT_STACKS.serif}`;
   ctx.fillText(engMonth, textX, centerY - 14);
 
-  ctx.font = '600 32px "Playfair Display", Georgia, serif';
+  ctx.font = `600 32px ${FONT_STACKS.serif}`;
   ctx.fillStyle = 'rgba(255, 250, 240, 0.94)';
   ctx.fillText(yearStr, textX + 2, centerY + 34);
   ctx.restore();
@@ -141,7 +141,7 @@ export async function renderCalendarCanvas(canvas, state, settings) {
   ctx.fill();
 
   ctx.shadowColor = 'transparent';
-  ctx.font = '700 30px "Noto Sans JP", sans-serif';
+  ctx.font = `700 30px ${FONT_STACKS.gothic}`;
   ctx.fillStyle = '#C82829';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -213,7 +213,7 @@ export async function renderCalendarCanvas(canvas, state, settings) {
 
         // Day number
         ctx.fillStyle = '#3B1B05';
-        ctx.font = '700 30px "Noto Sans JP", sans-serif';
+        ctx.font = `700 30px ${FONT_STACKS.gothic}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillText(String(dayNum), x + 12, y + 10);
@@ -231,9 +231,9 @@ export async function renderCalendarCanvas(canvas, state, settings) {
           2,
           startSize,
           12,
-          '700 {size}px "Noto Sans JP", sans-serif'
+          `700 {size}px ${FONT_STACKS.gothic}`
         );
-        ctx.font = `700 ${fitted.fontSize}px "Noto Sans JP", sans-serif`;
+        ctx.font = `700 ${fitted.fontSize}px ${FONT_STACKS.gothic}`;
         ctx.fillStyle = '#2D1404';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -252,7 +252,7 @@ export async function renderCalendarCanvas(canvas, state, settings) {
         ctx.shadowColor = 'transparent';
 
         ctx.fillStyle = '#7A1C32';
-        ctx.font = '700 30px "Noto Sans JP", sans-serif';
+        ctx.font = `700 30px ${FONT_STACKS.gothic}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillText(String(dayNum), x + 12, y + 10);
@@ -261,17 +261,18 @@ export async function renderCalendarCanvas(canvas, state, settings) {
           drawHolidayBadge(ctx, x, y, cellW);
         }
 
+        const displaySpecial = specialLabel === '年末年始休業' ? '年末年始\n休業' : specialLabel;
         const startSize = rows >= 6 ? 21 : 23;
         const fitted = fitTextToBox(
           ctx,
-          specialLabel,
+          displaySpecial,
           cellW - 14,
           2,
           startSize,
           12,
-          '700 {size}px "Noto Sans JP", sans-serif'
+          `700 {size}px ${FONT_STACKS.gothic}`
         );
-        ctx.font = `700 ${fitted.fontSize}px "Noto Sans JP", sans-serif`;
+        ctx.font = `700 ${fitted.fontSize}px ${FONT_STACKS.gothic}`;
         ctx.fillStyle = '#6D182C';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -290,7 +291,7 @@ export async function renderCalendarCanvas(canvas, state, settings) {
         ctx.shadowColor = 'transparent';
 
         ctx.fillStyle = holidayName ? '#9F1239' : '#6E5038';
-        ctx.font = '700 30px "Noto Sans JP", sans-serif';
+        ctx.font = `700 30px ${FONT_STACKS.gothic}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillText(String(dayNum), x + 12, y + 10);
@@ -299,7 +300,7 @@ export async function renderCalendarCanvas(canvas, state, settings) {
           drawHolidayBadge(ctx, x, y, cellW);
 
           ctx.fillStyle = '#6E5038';
-          ctx.font = '700 20px "Noto Sans JP", sans-serif';
+          ctx.font = `700 20px ${FONT_STACKS.gothic}`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('定休日', x + cellW / 2, y + cellH * 0.56);
@@ -311,14 +312,14 @@ export async function renderCalendarCanvas(canvas, state, settings) {
             1,
             16,
             12,
-            '700 {size}px "Noto Sans JP", sans-serif'
+            `700 {size}px ${FONT_STACKS.gothic}`
           );
           ctx.fillStyle = '#9F1239';
-          ctx.font = `700 ${hFit.fontSize}px "Noto Sans JP", sans-serif`;
+          ctx.font = `700 ${hFit.fontSize}px ${FONT_STACKS.gothic}`;
           ctx.fillText(hFit.lines[0] || holidayName, x + cellW / 2, y + cellH * 0.80);
         } else {
           ctx.fillStyle = '#805E43';
-          ctx.font = '700 20px "Noto Sans JP", sans-serif';
+          ctx.font = `700 20px ${FONT_STACKS.gothic}`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('定休日', x + cellW / 2, y + cellH * 0.67);
@@ -331,7 +332,7 @@ export async function renderCalendarCanvas(canvas, state, settings) {
         ctx.shadowColor = 'transparent';
 
         ctx.fillStyle = holidayName ? '#9F1239' : '#241E1C';
-        ctx.font = '700 32px "Noto Sans JP", sans-serif';
+        ctx.font = `700 32px ${FONT_STACKS.gothic}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillText(String(dayNum), x + 12, y + 10);
@@ -345,10 +346,10 @@ export async function renderCalendarCanvas(canvas, state, settings) {
             1,
             16,
             12,
-            '700 {size}px "Noto Sans JP", sans-serif'
+            `700 {size}px ${FONT_STACKS.gothic}`
           );
           ctx.fillStyle = '#9F1239';
-          ctx.font = `700 ${hFit.fontSize}px "Noto Sans JP", sans-serif`;
+          ctx.font = `700 ${hFit.fontSize}px ${FONT_STACKS.gothic}`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(hFit.lines[0] || holidayName, x + cellW / 2, y + cellH * 0.78);
@@ -405,7 +406,7 @@ export async function renderCalendarCanvas(canvas, state, settings) {
       2,
       30,
       20,
-      '400 {size}px "Yomogi", "Klee One", sans-serif'
+      `400 {size}px ${FONT_STACKS.hand}`
     );
     const endsWithEllipsis = fitted.lines.some((l) => l.endsWith('…'));
     if (explicitLines >= 3 || endsWithEllipsis) {
@@ -416,11 +417,11 @@ export async function renderCalendarCanvas(canvas, state, settings) {
         3,
         21,
         16,
-        '400 {size}px "Yomogi", "Klee One", sans-serif'
+        `400 {size}px ${FONT_STACKS.hand}`
       );
     }
 
-    ctx.font = `400 ${fitted.fontSize}px "Yomogi", "Klee One", sans-serif`;
+    ctx.font = `400 ${fitted.fontSize}px ${FONT_STACKS.hand}`;
     ctx.fillStyle = '#3B2320';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
@@ -435,7 +436,7 @@ export async function renderCalendarCanvas(canvas, state, settings) {
     });
 
     // Signature "ヒロコ" in bottom-right of speech bubble
-    ctx.font = '400 24px "Yomogi", "Klee One", sans-serif';
+    ctx.font = `400 24px ${FONT_STACKS.hand}`;
     ctx.fillStyle = '#8B2635';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'bottom';
@@ -456,7 +457,7 @@ function drawHolidayBadge(ctx, cellX, cellY, cellW) {
   ctx.fill();
 
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 16px "Noto Sans JP", sans-serif';
+  ctx.font = `700 16px ${FONT_STACKS.gothic}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('祝', bx + badgeW / 2, by + badgeH / 2 + 1);

@@ -1,6 +1,14 @@
 // Type D: Drink Introduction Photo Canvas Renderer (1080 x 1080 JPEG)
 
-import { ensureCanvasFonts, loadImage, drawRoundedRect, drawImageCover, fitTextToBox } from './canvas-utils.js';
+import {
+  FONT_STACKS,
+  ensureCanvasFonts,
+  loadImage,
+  drawRoundedRect,
+  drawImageCover,
+  drawPhotoFallbackPlaceholder,
+  fitTextToBox
+} from './canvas-utils.js';
 
 export const TYPE_D_SIZE = 1080;
 
@@ -43,8 +51,10 @@ export async function renderDrinkPhotoCanvas(canvas, photoItem, state, showOverl
         photoItem.zoom || 1
       );
     } catch {
-      // Fallback dark canvas if image fails
+      drawPhotoFallbackPlaceholder(ctx, borderW, borderW, innerSize, innerSize, '写真を表示できませんでした');
     }
+  } else {
+    drawPhotoFallbackPlaceholder(ctx, borderW, borderW, innerSize, innerSize, '写真がえらばれていません');
   }
 
   if (!showOverlay) {
@@ -74,7 +84,7 @@ export async function renderDrinkPhotoCanvas(canvas, photoItem, state, showOverl
     2,
     54,
     28,
-    '700 {size}px "Noto Sans JP", sans-serif'
+    `700 {size}px ${FONT_STACKS.gothic}`
   );
 
   let noteFit = null;
@@ -86,7 +96,7 @@ export async function renderDrinkPhotoCanvas(canvas, photoItem, state, showOverl
       1,
       30,
       19,
-      '700 {size}px "Noto Sans JP", sans-serif'
+      `700 {size}px ${FONT_STACKS.gothic}`
     );
   }
 
@@ -120,7 +130,7 @@ export async function renderDrinkPhotoCanvas(canvas, photoItem, state, showOverl
   ctx.fillStyle = '#1C1714';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  ctx.font = `700 ${nameFit.fontSize}px "Noto Sans JP", sans-serif`;
+  ctx.font = `700 ${nameFit.fontSize}px ${FONT_STACKS.gothic}`;
 
   let cursorY = panelY + padY;
   for (const ln of nameFit.lines) {
@@ -132,7 +142,7 @@ export async function renderDrinkPhotoCanvas(canvas, photoItem, state, showOverl
   if (noteFit) {
     cursorY += gapY;
     ctx.fillStyle = '#7C3210';
-    ctx.font = `700 ${noteFit.fontSize}px "Noto Sans JP", sans-serif`;
+    ctx.font = `700 ${noteFit.fontSize}px ${FONT_STACKS.gothic}`;
     ctx.fillText(noteFit.lines[0] || shortNote, TYPE_D_SIZE / 2, cursorY, maxTextW);
   }
 

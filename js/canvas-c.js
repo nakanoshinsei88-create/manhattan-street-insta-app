@@ -1,7 +1,7 @@
 // Type C: Notice / Temporary Closure Canvas Renderer (1080 x 1350 PNG)
 
 import { formatDateRangeJP, formatSlashDateJP } from './holidays.js';
-import { ensureCanvasFonts, loadImage, drawRoundedRect, wrapTextLines, fitTextToBox } from './canvas-utils.js';
+import { FONT_STACKS, ensureCanvasFonts, loadImage, drawRoundedRect, wrapTextLines, fitTextToBox } from './canvas-utils.js';
 
 export const TYPE_C_WIDTH = 1080;
 export const TYPE_C_HEIGHT = 1350;
@@ -84,11 +84,11 @@ function drawPlaceholderWoman(ctx, rightX, bottomY) {
 
   // Label
   ctx.fillStyle = '#6E5A47';
-  ctx.font = '700 20px "Noto Sans JP", sans-serif';
+  ctx.font = `700 20px ${FONT_STACKS.gothic}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('イラスト未登録', cx, by + 356);
-  ctx.font = '500 17px "Noto Sans JP", sans-serif';
+  ctx.font = `500 17px ${FONT_STACKS.gothic}`;
   ctx.fillText('（設定画面から登録可）', cx, by + 386);
   ctx.restore();
 }
@@ -129,7 +129,7 @@ export async function renderNoticeCanvas(canvas, state, settings, womanIllustrat
   ctx.save();
   const infoY = cardY + 112;
   const infoText = 'INFORMATION';
-  ctx.font = '600 30px "Playfair Display", Georgia, serif';
+  ctx.font = `600 30px ${FONT_STACKS.serif}`;
   ctx.fillStyle = '#4A3B31';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -173,17 +173,17 @@ export async function renderNoticeCanvas(canvas, state, settings, womanIllustrat
     2,
     48,
     30,
-    '700 {size}px "Shippori Mincho", "Noto Serif JP", serif'
+    `700 {size}px ${FONT_STACKS.mincho}`
   );
   const titleBlockH = titleFit.lines.length * titleFit.fontSize * 1.4 + 34;
 
   const dateRange = formatDateRangeJP(state.startDate, state.endDate, 'slash');
   let dateFontSize = 42;
   if (dateRange) {
-    ctx.font = `700 ${dateFontSize}px "Shippori Mincho", "Noto Serif JP", serif`;
+    ctx.font = `700 ${dateFontSize}px ${FONT_STACKS.mincho}`;
     while (ctx.measureText(dateRange).width > contentMaxW - 40 && dateFontSize > 26) {
       dateFontSize -= 2;
-      ctx.font = `700 ${dateFontSize}px "Shippori Mincho", "Noto Serif JP", serif`;
+      ctx.font = `700 ${dateFontSize}px ${FONT_STACKS.mincho}`;
     }
   }
   const dateBlockH = dateRange ? dateFontSize * 1.55 : 0;
@@ -196,7 +196,7 @@ export async function renderNoticeCanvas(canvas, state, settings, womanIllustrat
     const bodyMaxW = contentMaxW - 40;
     const availBodyH = Math.max(120, maxContentH - titleBlockH - dateBlockH - resumeBlockH - 32);
     for (let sz = 32; sz >= 22; sz -= 2) {
-      ctx.font = `500 ${sz}px "Shippori Mincho", "Noto Serif JP", serif`;
+      ctx.font = `500 ${sz}px ${FONT_STACKS.mincho}`;
       const lines = wrapTextLines(ctx, bodyText, bodyMaxW);
       if (lines.length * sz * 1.75 <= availBodyH) {
         chosenBodySize = sz;
@@ -214,7 +214,7 @@ export async function renderNoticeCanvas(canvas, state, settings, womanIllustrat
 
   // Draw Title
   ctx.save();
-  ctx.font = `700 ${titleFit.fontSize}px "Shippori Mincho", "Noto Serif JP", serif`;
+  ctx.font = `700 ${titleFit.fontSize}px ${FONT_STACKS.mincho}`;
   ctx.fillStyle = '#2B211B';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
@@ -228,7 +228,7 @@ export async function renderNoticeCanvas(canvas, state, settings, womanIllustrat
   // Important Date Highlight (bold + beige marker)
   if (dateRange) {
     ctx.save();
-    ctx.font = `700 ${dateFontSize}px "Shippori Mincho", "Noto Serif JP", serif`;
+    ctx.font = `700 ${dateFontSize}px ${FONT_STACKS.mincho}`;
     const textW = ctx.measureText(dateRange).width;
     const markerW = textW + 44;
     const markerH = dateFontSize * 0.78;
@@ -251,7 +251,7 @@ export async function renderNoticeCanvas(canvas, state, settings, womanIllustrat
   if (state.resumeDate) {
     const resumeLine = `営業再開：${formatSlashDateJP(state.resumeDate)}〜`;
     ctx.save();
-    ctx.font = '700 30px "Shippori Mincho", "Noto Serif JP", serif';
+    ctx.font = `700 30px ${FONT_STACKS.mincho}`;
     const rw = ctx.measureText(resumeLine).width;
     const rmW = rw + 32;
     const rmH = 24;
@@ -270,7 +270,7 @@ export async function renderNoticeCanvas(canvas, state, settings, womanIllustrat
   if (chosenBodyLines.length > 0) {
     currentY += 28;
     ctx.save();
-    ctx.font = `500 ${chosenBodySize}px "Shippori Mincho", "Noto Serif JP", serif`;
+    ctx.font = `500 ${chosenBodySize}px ${FONT_STACKS.mincho}`;
     ctx.fillStyle = '#332822';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
@@ -285,7 +285,7 @@ export async function renderNoticeCanvas(canvas, state, settings, womanIllustrat
 
   // 5. Card bottom center: Serif "Manhattan Street"
   ctx.save();
-  ctx.font = '600 42px "Playfair Display", Georgia, serif';
+  ctx.font = `600 42px ${FONT_STACKS.serif}`;
   ctx.fillStyle = '#2F2520';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'bottom';
@@ -293,7 +293,7 @@ export async function renderNoticeCanvas(canvas, state, settings, womanIllustrat
 
   // Subtle hours & phone caption right under store name? Keep very clean
   if (settings.hours) {
-    ctx.font = '500 21px "Shippori Mincho", "Noto Serif JP", serif';
+    ctx.font = `500 21px ${FONT_STACKS.mincho}`;
     ctx.fillStyle = '#756254';
     ctx.fillText(`営業時間 ${settings.hours}`, TYPE_C_WIDTH / 2, cardY + cardH - 24);
   }

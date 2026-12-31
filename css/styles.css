@@ -435,6 +435,24 @@ textarea:focus-visible {
   background-color: var(--gemini-blue-hover);
 }
 
+.btn-share {
+  background-color: #0F5C5C;
+  color: #FFFFFF;
+}
+
+.btn-share:hover {
+  background-color: #0A4545;
+}
+
+.btn-instagram {
+  background-color: #9B1C54;
+  color: #FFFFFF;
+}
+
+.btn-instagram:hover {
+  background-color: #7D1543;
+}
+
 .btn-danger-outline {
   background-color: #FFFFFF;
   color: var(--danger);
@@ -671,6 +689,18 @@ textarea:focus-visible {
 
 .swatch-open { background: #FFFFFF; }
 .swatch-closed { background: #EADBC8; }
+.swatch-holiday {
+  background: #FCE7F3;
+  color: #9F1239;
+  border-color: #BE123C;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
 .swatch-event { background: linear-gradient(135deg, #FF8A2B, #FFD452); }
 .swatch-special { background: #FADADD; }
 
@@ -689,7 +719,7 @@ textarea:focus-visible {
 }
 
 .ed-cell {
-  min-height: 50px;
+  min-height: 58px;
   padding: 4px 2px;
   border-radius: 8px;
   border: 2px solid #D5C8B8;
@@ -727,6 +757,10 @@ textarea:focus-visible {
   border-color: #D47A8C;
 }
 
+.ed-cell.is-holiday .ed-day-num {
+  color: #9F1239;
+}
+
 .ed-cell.is-active {
   outline: 3px solid var(--primary);
   outline-offset: 1px;
@@ -736,6 +770,18 @@ textarea:focus-visible {
   font-size: 16px;
   font-weight: 700;
   line-height: 1.1;
+}
+
+.ed-holiday-hint {
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #9F1239;
+  margin-top: 1px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ed-day-tag {
@@ -777,6 +823,8 @@ textarea:focus-visible {
 }
 
 .btn-mini-del {
+  flex-shrink: 0;
+  white-space: nowrap;
   min-height: 44px;
   padding: 6px 14px;
   font-family: var(--font-ui);
@@ -954,6 +1002,95 @@ textarea:focus-visible {
   background: #E4F5EB;
   border: 2px solid #2A8A58;
   border-radius: var(--radius-md);
+}
+
+/* Post-Save Next Steps & Share Guide */
+.next-steps-box {
+  margin-top: 16px;
+  padding: 14px;
+  background: var(--bg-soft);
+  border: 2px solid var(--border-warm);
+  border-radius: var(--radius-md);
+  text-align: left;
+}
+
+.next-steps-box.is-saved-highlight {
+  background: #EEF8F2;
+  border-color: #2A8A58;
+}
+
+.next-steps-title {
+  margin: 0 0 8px;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.next-steps-note {
+  margin: 8px 0 0;
+  font-size: 16px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.guide-details {
+  margin-top: 12px;
+  background: #FFFFFF;
+  border: 2px solid var(--border-warm);
+  border-radius: var(--radius-md);
+  padding: 4px 12px;
+}
+
+.guide-details summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 2px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--primary);
+  cursor: pointer;
+}
+
+.guide-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.guide-details summary::before {
+  content: "▶";
+  display: inline-block;
+  font-size: 14px;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.guide-details[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.guide-details-body {
+  padding: 4px 0 12px;
+  border-top: 1px solid var(--border-warm);
+  font-size: 17px;
+  line-height: 1.65;
+  color: var(--text-main);
+}
+
+.guide-details-body p {
+  margin: 8px 0 0;
+}
+
+.guide-steps {
+  margin: 8px 0 12px;
+  padding-left: 24px;
+  font-size: 17px;
+  line-height: 1.65;
+}
+
+.guide-steps li + li {
+  margin-top: 6px;
 }
 
 /* Caption Area (Method 1 & Method 2) */

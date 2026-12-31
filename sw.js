@@ -1,5 +1,5 @@
 // Lightweight Service Worker for Manhattan Street Instagram App
-const CACHE_NAME = 'ms-insta-app-v1';
+const CACHE_NAME = 'ms-insta-app-v2';
 const APP_SHELL = [
   './',
   './index.html',

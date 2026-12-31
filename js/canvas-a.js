@@ -75,7 +75,7 @@ export async function renderCalendarCanvas(canvas, state, settings) {
   ctx.shadowBlur = 14;
   ctx.shadowOffsetY = 3;
   ctx.fillStyle = logoColor;
-  ctx.fillText(settings.storeNameEn || 'Manhattan Street', TYPE_A_WIDTH / 2, 122);
+  ctx.fillText(settings.storeNameEn || 'Manhattan Street', TYPE_A_WIDTH / 2, 122, TYPE_A_WIDTH - 88);
   ctx.restore();
 
   // 4. Below logo: Huge Month Number + Serif English Month + Year
@@ -181,6 +181,7 @@ export async function renderCalendarCanvas(canvas, state, settings) {
       }
 
       const dateKey = toDateKey(year, month, dayNum);
+      const holidayName = holidays.get(dateKey) || '';
       const defaultClosed = getDefaultClosedInfo(year, month, dayNum, holidays).isClosed;
       const isClosed = Object.prototype.hasOwnProperty.call(closedOverrides, dateKey)
         ? Boolean(closedOverrides[dateKey])
@@ -217,23 +218,28 @@ export async function renderCalendarCanvas(canvas, state, settings) {
         ctx.textBaseline = 'top';
         ctx.fillText(String(dayNum), x + 12, y + 10);
 
-        // Event label
+        if (holidayName) {
+          drawHolidayBadge(ctx, x, y, cellW);
+        }
+
+        // Event label (fits longer event names cleanly on 5-row and 6-row grids)
+        const startSize = rows >= 6 ? 22 : 24;
         const fitted = fitTextToBox(
           ctx,
           eventLabel,
-          cellW - 16,
+          cellW - 14,
           2,
-          23,
-          15,
+          startSize,
+          12,
           '700 {size}px "Noto Sans JP", sans-serif'
         );
         ctx.font = `700 ${fitted.fontSize}px "Noto Sans JP", sans-serif`;
         ctx.fillStyle = '#2D1404';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        const lineH = fitted.fontSize * 1.2;
-        const areaTop = y + 46;
-        const areaCenterY = areaTop + (cellH - 52) / 2;
+        const lineH = fitted.fontSize * 1.18;
+        const areaTop = y + 44;
+        const areaCenterY = areaTop + (cellH - 50) / 2;
         const firstLineY = areaCenterY - ((fitted.lines.length - 1) * lineH) / 2;
         fitted.lines.forEach((ln, idx) => {
           ctx.fillText(ln, x + cellW / 2, firstLineY + idx * lineH);
@@ -251,22 +257,27 @@ export async function renderCalendarCanvas(canvas, state, settings) {
         ctx.textBaseline = 'top';
         ctx.fillText(String(dayNum), x + 12, y + 10);
 
+        if (holidayName) {
+          drawHolidayBadge(ctx, x, y, cellW);
+        }
+
+        const startSize = rows >= 6 ? 21 : 23;
         const fitted = fitTextToBox(
           ctx,
           specialLabel,
-          cellW - 16,
+          cellW - 14,
           2,
-          22,
-          14,
+          startSize,
+          12,
           '700 {size}px "Noto Sans JP", sans-serif'
         );
         ctx.font = `700 ${fitted.fontSize}px "Noto Sans JP", sans-serif`;
         ctx.fillStyle = '#6D182C';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        const lineH = fitted.fontSize * 1.2;
-        const areaTop = y + 46;
-        const areaCenterY = areaTop + (cellH - 52) / 2;
+        const lineH = fitted.fontSize * 1.18;
+        const areaTop = y + 44;
+        const areaCenterY = areaTop + (cellH - 50) / 2;
         const firstLineY = areaCenterY - ((fitted.lines.length - 1) * lineH) / 2;
         fitted.lines.forEach((ln, idx) => {
           ctx.fillText(ln, x + cellW / 2, firstLineY + idx * lineH);
@@ -278,17 +289,40 @@ export async function renderCalendarCanvas(canvas, state, settings) {
         ctx.fill();
         ctx.shadowColor = 'transparent';
 
-        ctx.fillStyle = '#6E5038';
+        ctx.fillStyle = holidayName ? '#9F1239' : '#6E5038';
         ctx.font = '700 30px "Noto Sans JP", sans-serif';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillText(String(dayNum), x + 12, y + 10);
 
-        ctx.fillStyle = '#805E43';
-        ctx.font = '700 20px "Noto Sans JP", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('定休日', x + cellW / 2, y + cellH * 0.67);
+        if (holidayName) {
+          drawHolidayBadge(ctx, x, y, cellW);
+
+          ctx.fillStyle = '#6E5038';
+          ctx.font = '700 20px "Noto Sans JP", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('定休日', x + cellW / 2, y + cellH * 0.56);
+
+          const hFit = fitTextToBox(
+            ctx,
+            holidayName,
+            cellW - 14,
+            1,
+            16,
+            12,
+            '700 {size}px "Noto Sans JP", sans-serif'
+          );
+          ctx.fillStyle = '#9F1239';
+          ctx.font = `700 ${hFit.fontSize}px "Noto Sans JP", sans-serif`;
+          ctx.fillText(hFit.lines[0] || holidayName, x + cellW / 2, y + cellH * 0.80);
+        } else {
+          ctx.fillStyle = '#805E43';
+          ctx.font = '700 20px "Noto Sans JP", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('定休日', x + cellW / 2, y + cellH * 0.67);
+        }
       } else {
         // Regular open day: white rounded cell
         ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
@@ -296,11 +330,29 @@ export async function renderCalendarCanvas(canvas, state, settings) {
         ctx.fill();
         ctx.shadowColor = 'transparent';
 
-        ctx.fillStyle = '#241E1C';
+        ctx.fillStyle = holidayName ? '#9F1239' : '#241E1C';
         ctx.font = '700 32px "Noto Sans JP", sans-serif';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillText(String(dayNum), x + 12, y + 10);
+
+        if (holidayName) {
+          drawHolidayBadge(ctx, x, y, cellW);
+          const hFit = fitTextToBox(
+            ctx,
+            holidayName,
+            cellW - 14,
+            1,
+            16,
+            12,
+            '700 {size}px "Noto Sans JP", sans-serif'
+          );
+          ctx.fillStyle = '#9F1239';
+          ctx.font = `700 ${hFit.fontSize}px "Noto Sans JP", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(hFit.lines[0] || holidayName, x + cellW / 2, y + cellH * 0.78);
+        }
       }
       ctx.restore();
     }
@@ -343,35 +395,70 @@ export async function renderCalendarCanvas(canvas, state, settings) {
     ctx.closePath();
     ctx.fill();
 
-    // Handwritten message (auto-fit within 2 lines)
+    // Handwritten message (prioritize 2 lines, fallback to 3 lines if multi-line input)
     const maxBubbleTextW = bw - 64;
-    const fitted = fitTextToBox(
+    const explicitLines = bubbleText.split(/\r?\n/).length;
+    let fitted = fitTextToBox(
       ctx,
       bubbleText,
       maxBubbleTextW,
       2,
       30,
-      19,
+      20,
       '400 {size}px "Yomogi", "Klee One", sans-serif'
     );
+    const endsWithEllipsis = fitted.lines.some((l) => l.endsWith('…'));
+    if (explicitLines >= 3 || endsWithEllipsis) {
+      fitted = fitTextToBox(
+        ctx,
+        bubbleText,
+        maxBubbleTextW,
+        3,
+        21,
+        16,
+        '400 {size}px "Yomogi", "Klee One", sans-serif'
+      );
+    }
+
     ctx.font = `400 ${fitted.fontSize}px "Yomogi", "Klee One", sans-serif`;
     ctx.fillStyle = '#3B2320';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
 
-    const lineH = fitted.fontSize * 1.38;
+    const lineRatio = fitted.lines.length >= 3 ? 1.28 : 1.38;
+    const lineH = fitted.fontSize * lineRatio;
     const totalTextH = fitted.lines.length * lineH;
-    const startTextY = by + (bh - 34 - totalTextH) / 2 + 6;
+    const availBubbleH = bh - 44; // Reserve space at bottom-right for "ヒロコ"
+    const startTextY = by + Math.max(16, (availBubbleH - totalTextH) / 2 + 6);
     fitted.lines.forEach((ln, idx) => {
       ctx.fillText(ln, bx + 32, startTextY + idx * lineH);
     });
 
     // Signature "ヒロコ" in bottom-right of speech bubble
-    ctx.font = '400 25px "Yomogi", "Klee One", sans-serif';
+    ctx.font = '400 24px "Yomogi", "Klee One", sans-serif';
     ctx.fillStyle = '#8B2635';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'bottom';
-    ctx.fillText('ヒロコ', bx + bw - 30, by + bh - 16);
+    ctx.fillText('ヒロコ', bx + bw - 28, by + bh - 14);
     ctx.restore();
   }
+}
+
+function drawHolidayBadge(ctx, cellX, cellY, cellW) {
+  const badgeW = 32;
+  const badgeH = 26;
+  const bx = cellX + cellW - badgeW - 10;
+  const by = cellY + 10;
+
+  ctx.save();
+  ctx.fillStyle = '#C82829';
+  drawRoundedRect(ctx, bx, by, badgeW, badgeH, 8);
+  ctx.fill();
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 16px "Noto Sans JP", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('祝', bx + badgeW / 2, by + badgeH / 2 + 1);
+  ctx.restore();
 }

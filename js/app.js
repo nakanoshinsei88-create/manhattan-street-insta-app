@@ -197,6 +197,105 @@ function downloadCanvasImage(canvas, filename, mimeType = 'image/png', quality =
   });
 }
 
+function canvasToFile(canvas, filename, mimeType = 'image/png', quality = 0.92) {
+  return new Promise((resolve) => {
+    if (canvas.toBlob) {
+      canvas.toBlob((blob) => {
+        if (blob) {
+          resolve(new File([blob], filename, { type: mimeType }));
+        } else {
+          resolve(null);
+        }
+      }, mimeType, quality);
+    } else {
+      resolve(null);
+    }
+  });
+}
+
+function canUseWebShare() {
+  return typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+}
+
+function renderAfterSaveGuide(containerId, { getCurrentFile, allowAllShare = false, getAllFiles = null }) {
+  const box = $(containerId);
+  if (!box) return;
+  box.classList.remove('is-saved-highlight');
+
+  const showShare = canUseWebShare();
+  box.innerHTML = `
+    <p class="next-steps-title">保存したあとの流れ</p>
+    ${showShare ? `
+      <button type="button" class="btn btn-share js-share-photo">LINEや他のアプリに写真を送る</button>
+      <p class="next-steps-note">※iPhoneでは、このボタンから「画像を保存」をえらぶと、写真アプリにも入れられます。</p>
+      ${allowAllShare ? '<button type="button" class="btn btn-secondary mt-sm js-share-all-photos">すべての写真をまとめてLINEなどで送る</button>' : ''}
+      <p class="feedback-msg is-hidden js-share-feedback" role="status"></p>
+    ` : ''}
+    <details class="guide-details js-where-details">
+      <summary>保存した写真はどこに入る？（iPhone・Android）</summary>
+      <div class="guide-details-body">
+        <p><strong>iPhoneの方：</strong>画面の下（または上）に出る青い「↓」マーク、または「ファイル」アプリの中の「ダウンロード」に入ります。（「写真」アプリに入れたいときは、${showShare ? '上の「LINEや他のアプリに写真を送る」から「画像を保存」をえらぶか、' : ''}開いた写真の左下マークから「画像を保存」を押してください）</p>
+        <p><strong>Androidの方：</strong>「ファイル（Files）」アプリや「写真（フォト／ギャラリー）」の中の「ダウンロード」に入ります。</p>
+      </div>
+    </details>
+    <div class="mt-md">
+      <p class="field-label">Instagramに投稿する手順</p>
+      <ol class="guide-steps">
+        <li>下の「文章」をコピーする</li>
+        <li>下の「Instagramを開く」を押す</li>
+        <li>「＋」から保存した写真をえらび、文章を貼り付ける</li>
+      </ol>
+      <a href="https://www.instagram.com/" target="_blank" rel="noopener" class="btn btn-instagram">Instagramを開く</a>
+      <p class="next-steps-note">※Instagramアプリが入っているスマホでは、そのままアプリが開きます。</p>
+    </div>
+  `;
+
+  if (showShare) {
+    const shareFeedback = box.querySelector('.js-share-feedback');
+    const runShare = async (loadFilesFn) => {
+      hideMessage(shareFeedback);
+      try {
+        const files = (await loadFilesFn()).filter(Boolean);
+        if (!files.length) {
+          showMessage(shareFeedback, '写真の準備ができませんでした。上の「この写真をスマホに保存する」をお使いください。');
+          return;
+        }
+        if (navigator.canShare && !navigator.canShare({ files })) {
+          showMessage(shareFeedback, 'お使いの画面からは直接送れないため、上の「この写真をスマホに保存する」ボタンをお使いください。');
+          return;
+        }
+        await navigator.share({
+          files,
+          title: settings.storeNameJp || 'Manhattan Street'
+        });
+        showMessage(shareFeedback, '送る画面をひらきました！LINEや「画像を保存」をえらべます。');
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        showMessage(shareFeedback, '送る画面をひらけませんでした。上の「この写真をスマホに保存する」から保存してお使いください。');
+      }
+    };
+
+    box.querySelector('.js-share-photo').addEventListener('click', () => {
+      runShare(async () => [await getCurrentFile()]);
+    });
+
+    const allBtn = box.querySelector('.js-share-all-photos');
+    if (allBtn && getAllFiles) {
+      allBtn.addEventListener('click', () => {
+        runShare(getAllFiles);
+      });
+    }
+  }
+}
+
+function markAfterSaveGuideSaved(containerId) {
+  const box = $(containerId);
+  if (!box) return;
+  box.classList.add('is-saved-highlight');
+  const details = box.querySelector('.js-where-details');
+  if (details) details.open = true;
+}
+
 function persistCurrentDraft() {
   if (currentView === 'A') {
     saveDraft({ type: 'A', typeA: stateA });
@@ -346,13 +445,37 @@ function renderCaptionWidget(containerId, type, getStateFn, getAutoCaptionFn) {
     showMessage(copyFeedback, 'もとの自動文章にもどしました。');
   });
 
-  // Back to Home convenience button
+  // Back to Home & Instagram convenience card
   const doneCard = document.createElement('div');
   doneCard.className = 'card';
+  const showShare = canUseWebShare();
   doneCard.innerHTML = `
-    <p class="field-help">写真と文章の準備ができたら、Instagramアプリを開いて投稿してください。</p>
-    <button type="button" class="btn btn-secondary js-finish-home">最初の画面にもどる</button>
+    <p class="field-label">仕上げ：Instagramに投稿する</p>
+    <p class="field-help">写真と文章の準備ができたら、下のボタンからInstagramを開いて投稿してください。</p>
+    <div class="btn-stack-sm">
+      <a href="https://www.instagram.com/" target="_blank" rel="noopener" class="btn btn-instagram">Instagramを開く</a>
+      ${showShare ? '<button type="button" class="btn btn-share js-share-caption">作った文章をLINEなどで送る</button>' : ''}
+      <button type="button" class="btn btn-secondary js-finish-home">最初の画面にもどる</button>
+    </div>
+    <p class="feedback-msg is-hidden js-done-feedback" role="status"></p>
   `;
+  if (showShare) {
+    const doneFeedback = doneCard.querySelector('.js-done-feedback');
+    doneCard.querySelector('.js-share-caption').addEventListener('click', async () => {
+      hideMessage(doneFeedback);
+      try {
+        await navigator.share({
+          text: textarea.value,
+          title: settings.storeNameJp || 'Manhattan Street'
+        });
+        showMessage(doneFeedback, '文章を送る画面をひらきました！');
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        copyTextToClipboard(textarea.value);
+        showMessage(doneFeedback, '送る画面をひらけなかったため、文章をコピーしました。LINEなどに貼り付けてお使いください。');
+      }
+    });
+  }
   doneCard.querySelector('.js-finish-home').addEventListener('click', () => {
     clearDraft();
     switchView('home');
@@ -472,6 +595,22 @@ function getEffectiveClosed(year, month, day, holidays) {
   return getDefaultClosedInfo(year, month, day, holidays).isClosed;
 }
 
+const SHORT_HOLIDAY_HINTS = {
+  '建国記念の日': '建国記念',
+  '天皇誕生日': '天皇誕生',
+  '憲法記念日': '憲法記念',
+  'みどりの日': 'みどり',
+  'こどもの日': 'こども',
+  'スポーツの日': 'スポーツ',
+  '勤労感謝の日': '勤労感謝',
+  '国民の休日': '国民休日'
+};
+
+function formatShortHolidayHint(name) {
+  if (!name) return '';
+  return SHORT_HOLIDAY_HINTS[name] || name;
+}
+
 function renderStepA3() {
   const calEl = $('a-editor-calendar');
   calEl.innerHTML = '';
@@ -497,6 +636,7 @@ function renderStepA3() {
 
   for (let d = 1; d <= daysInMonth; d++) {
     const key = toDateKey(year, month, d);
+    const holidayName = holidays.get(key) || '';
     const isClosed = getEffectiveClosed(year, month, d, holidays);
     const eventLabel = (stateA.events[key] || '').trim();
     const specialLabel = stateA.specialDays[key]?.label?.trim() || '';
@@ -507,13 +647,24 @@ function renderStepA3() {
     if (eventLabel) cell.classList.add('is-event');
     else if (specialLabel) cell.classList.add('is-special');
     else if (isClosed) cell.classList.add('is-closed');
+    if (holidayName) cell.classList.add('is-holiday');
 
     if (stateA.selectedDayKey === key) cell.classList.add('is-active');
+
+    const statusDesc = eventLabel || specialLabel || (isClosed ? '定休日' : '営業日');
+    cell.setAttribute('aria-label', `${month}月${d}日${holidayName ? `（${holidayName}）` : ''} ${statusDesc}`);
 
     const numSpan = document.createElement('span');
     numSpan.className = 'ed-day-num';
     numSpan.textContent = String(d);
     cell.appendChild(numSpan);
+
+    if (holidayName) {
+      const holSpan = document.createElement('span');
+      holSpan.className = 'ed-holiday-hint';
+      holSpan.textContent = formatShortHolidayHint(holidayName);
+      cell.appendChild(holSpan);
+    }
 
     const tagSpan = document.createElement('span');
     tagSpan.className = 'ed-day-tag';
@@ -663,6 +814,12 @@ async function renderStepA5() {
   const canvas = $('canvas-a');
   hideMessage($('a-save-feedback'));
   await renderCalendarCanvas(canvas, stateA, settings);
+  renderAfterSaveGuide('a-next-steps', {
+    getCurrentFile: () => {
+      const mm = String(stateA.month).padStart(2, '0');
+      return canvasToFile(canvas, `${stateA.year}-${mm}_calendar.png`, 'image/png');
+    }
+  });
   renderCaptionWidget('a-caption-area', 'A', () => stateA, generateCaptionTypeA);
 }
 
@@ -818,6 +975,26 @@ async function renderStepB4() {
   const showLabel = stateB.applyScope === 'first' ? stateB.resultIndex === 0 : true;
   await renderEventPhotoCanvas($('canvas-b'), photo, stateB, showLabel);
 
+  renderAfterSaveGuide('b-next-steps', {
+    getCurrentFile: () => {
+      const filename = buildEventFilename(stateB.eventDate, stateB.eventName, stateB.resultIndex, total);
+      return canvasToFile($('canvas-b'), filename, 'image/jpeg', 0.92);
+    },
+    allowAllShare: total > 1,
+    getAllFiles: async () => {
+      const offCanvas = document.createElement('canvas');
+      const files = [];
+      for (let i = 0; i < total; i++) {
+        const lbl = stateB.applyScope === 'first' ? i === 0 : true;
+        await renderEventPhotoCanvas(offCanvas, stateB.photos[i], stateB, lbl);
+        const filename = buildEventFilename(stateB.eventDate, stateB.eventName, i, total);
+        const file = await canvasToFile(offCanvas, filename, 'image/jpeg', 0.92);
+        if (file) files.push(file);
+      }
+      return files;
+    }
+  });
+
   renderCaptionWidget('b-caption-area', 'B', () => stateB, generateCaptionTypeB);
 }
 
@@ -867,7 +1044,14 @@ function renderStepC2() {
 
 async function renderStepC3() {
   hideMessage($('c-save-feedback'));
-  await renderNoticeCanvas($('canvas-c'), stateC, settings, womanIllustration);
+  const canvas = $('canvas-c');
+  await renderNoticeCanvas(canvas, stateC, settings, womanIllustration);
+  renderAfterSaveGuide('c-next-steps', {
+    getCurrentFile: () => {
+      const datePart = stateC.startDate || todayKey;
+      return canvasToFile(canvas, `${datePart}_notice.png`, 'image/png');
+    }
+  });
   renderCaptionWidget('c-caption-area', 'C', () => stateC, generateCaptionTypeC);
 }
 
@@ -1060,7 +1244,8 @@ function bindEvents() {
     const mm = String(stateA.month).padStart(2, '0');
     const filename = `${stateA.year}-${mm}_calendar.png`;
     await downloadCanvasImage($('canvas-a'), filename, 'image/png');
-    showMessage($('a-save-feedback'), `「${filename}」をスマホに保存しました！つぎに下の文章を作りましょう。`);
+    showMessage($('a-save-feedback'), `「${filename}」をスマホに保存しました！下の「保存したあとの流れ」も確認してください。`);
+    markAfterSaveGuideSaved('a-next-steps');
   });
 
   $('a-btn-back').addEventListener('click', () => {
@@ -1243,7 +1428,8 @@ function bindEvents() {
     if (stateB.photos.length === 0) return;
     const filename = buildEventFilename(stateB.eventDate, stateB.eventName, stateB.resultIndex, stateB.photos.length);
     await downloadCanvasImage($('canvas-b'), filename, 'image/jpeg', 0.92);
-    showMessage($('b-save-feedback'), `「${filename}」をスマホに保存しました！`);
+    showMessage($('b-save-feedback'), `「${filename}」をスマホに保存しました！下の「保存したあとの流れ」も確認してください。`);
+    markAfterSaveGuideSaved('b-next-steps');
   });
 
   $('b-save-all').addEventListener('click', async () => {
@@ -1257,7 +1443,8 @@ function bindEvents() {
       await downloadCanvasImage(offCanvas, filename, 'image/jpeg', 0.92);
       await new Promise((r) => setTimeout(r, 350));
     }
-    showMessage($('b-save-feedback'), `${total}枚の写真をスマホに保存しました！`);
+    showMessage($('b-save-feedback'), `${total}枚の写真をスマホに保存しました！下の「保存したあとの流れ」も確認してください。`);
+    markAfterSaveGuideSaved('b-next-steps');
   });
 
   $('b-btn-back').addEventListener('click', () => {
@@ -1378,7 +1565,8 @@ function bindEvents() {
     const datePart = stateC.startDate || todayKey;
     const filename = `${datePart}_notice.png`;
     await downloadCanvasImage($('canvas-c'), filename, 'image/png');
-    showMessage($('c-save-feedback'), `「${filename}」をスマホに保存しました！つぎに下の文章を作りましょう。`);
+    showMessage($('c-save-feedback'), `「${filename}」をスマホに保存しました！下の「保存したあとの流れ」も確認してください。`);
+    markAfterSaveGuideSaved('c-next-steps');
   });
 
   $('c-btn-back').addEventListener('click', () => {

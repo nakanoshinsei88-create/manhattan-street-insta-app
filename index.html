@@ -71,7 +71,7 @@
           </button>
 
           <button type="button" class="choice-card" data-start-type="B">
-            <span class="choice-badge">正方形の写真</span>
+            <span class="choice-badge">縦長の写真</span>
             <span class="choice-title">イベントの写真投稿</span>
             <span class="choice-desc">ワイン会や日本酒会の写真に、日付と名前を入れます</span>
             <span class="choice-arrow" aria-hidden="true">これを作る →</span>
@@ -85,14 +85,14 @@
           </button>
 
           <button type="button" class="choice-card" data-start-type="D">
-            <span class="choice-badge">正方形の写真</span>
+            <span class="choice-badge">縦長の写真</span>
             <span class="choice-title">お酒の銘柄紹介</span>
             <span class="choice-desc">ウイスキーやワインなどの写真に銘柄名とひとことを入れます</span>
             <span class="choice-arrow" aria-hidden="true">これを作る →</span>
           </button>
 
           <button type="button" class="choice-card" data-start-type="E">
-            <span class="choice-badge">正方形の写真</span>
+            <span class="choice-badge">縦長の写真</span>
             <span class="choice-title">ジャズ・音楽紹介</span>
             <span class="choice-desc">レコードや店内の写真に曲名とアーティスト名を入れます</span>
             <span class="choice-arrow" aria-hidden="true">これを作る →</span>
@@ -277,11 +277,14 @@
           <div class="card preview-card">
             <p class="field-label">できあがり確認</p>
             <div class="canvas-frame ratio-4-5">
-              <canvas id="canvas-a" aria-label="できあがった月間営業カレンダー画像"></canvas>
+              <canvas id="canvas-a" aria-hidden="true"></canvas>
+              <img id="preview-img-a" class="canvas-preview-img is-hidden" width="1080" height="1350" alt="できあがった月間営業カレンダー画像">
             </div>
+            <p class="longpress-hint">※ 上の写真を長押し（長く押す）しても「写真」に保存できます</p>
             <button type="button" id="a-save-image" class="btn btn-save mt-md">
               この写真をスマホに保存する
             </button>
+            <p id="a-save-hint" class="save-method-hint is-hidden"></p>
             <p id="a-save-feedback" class="feedback-msg is-hidden" role="status"></p>
             <div id="a-next-steps" class="next-steps-box"></div>
           </div>
@@ -331,7 +334,7 @@
 
           <div id="b-crop-card" class="card is-hidden">
             <p class="field-label">うつり方のちょうせい（指で動かせます）</p>
-            <p class="field-help">正方形のわくの中を、指やマウスでゆっくり動かして位置を合わせられます。</p>
+            <p class="field-help">縦長のわくの中を、指やマウスでゆっくり動かして位置を合わせられます。</p>
             <div id="b-crop-stage" class="crop-stage" aria-label="写真の位置調整エリア">
               <canvas id="b-crop-canvas"></canvas>
             </div>
@@ -402,15 +405,18 @@
               <span id="b-res-counter" class="pager-count">1 / 1</span>
               <button type="button" id="b-res-next" class="btn btn-secondary btn-compact">つぎ ▶</button>
             </div>
-            <div class="canvas-frame ratio-1-1">
-              <canvas id="canvas-b" aria-label="できあがったイベント写真"></canvas>
+            <div class="canvas-frame ratio-4-5">
+              <canvas id="canvas-b" aria-hidden="true"></canvas>
+              <img id="preview-img-b" class="canvas-preview-img is-hidden" width="1080" height="1350" alt="できあがったイベント写真">
             </div>
+            <p class="longpress-hint">※ 上の写真を長押し（長く押す）しても「写真」に保存できます</p>
             <button type="button" id="b-save-current" class="btn btn-save mt-md">
               この写真をスマホに保存する
             </button>
             <button type="button" id="b-save-all" class="btn btn-secondary mt-sm is-hidden">
               すべての写真を順番に保存する
             </button>
+            <p id="b-save-hint" class="save-method-hint is-hidden"></p>
             <p id="b-save-feedback" class="feedback-msg is-hidden" role="status"></p>
             <div id="b-next-steps" class="next-steps-box"></div>
           </div>
@@ -492,11 +498,14 @@
           <div class="card preview-card">
             <p class="field-label">できあがり確認</p>
             <div class="canvas-frame ratio-4-5">
-              <canvas id="canvas-c" aria-label="できあがったお知らせ画像"></canvas>
+              <canvas id="canvas-c" aria-hidden="true"></canvas>
+              <img id="preview-img-c" class="canvas-preview-img is-hidden" width="1080" height="1350" alt="できあがったお知らせ画像">
             </div>
+            <p class="longpress-hint">※ 上の写真を長押し（長く押す）しても「写真」に保存できます</p>
             <button type="button" id="c-save-image" class="btn btn-save mt-md">
               この写真をスマホに保存する
             </button>
+            <p id="c-save-hint" class="save-method-hint is-hidden"></p>
             <p id="c-save-feedback" class="feedback-msg is-hidden" role="status"></p>
             <div id="c-next-steps" class="next-steps-box"></div>
           </div>
@@ -582,12 +591,15 @@
         <div class="step-panel" data-d-step="4">
           <div class="card preview-card">
             <p class="field-label">できあがり確認</p>
-            <div class="canvas-frame ratio-1-1">
-              <canvas id="canvas-d" aria-label="できあがったお酒紹介画像"></canvas>
+            <div class="canvas-frame ratio-4-5">
+              <canvas id="canvas-d" aria-hidden="true"></canvas>
+              <img id="preview-img-d" class="canvas-preview-img is-hidden" width="1080" height="1350" alt="できあがったお酒紹介画像">
             </div>
+            <p class="longpress-hint">※ 上の写真を長押し（長く押す）しても「写真」に保存できます</p>
             <button type="button" id="d-save-image" class="btn btn-save mt-md">
               この写真をスマホに保存する
             </button>
+            <p id="d-save-hint" class="save-method-hint is-hidden"></p>
             <p id="d-save-feedback" class="feedback-msg is-hidden" role="status"></p>
             <div id="d-next-steps" class="next-steps-box"></div>
           </div>
@@ -626,7 +638,7 @@
 
           <div id="e-crop-card" class="card is-hidden">
             <p class="field-label">うつり方のちょうせい（指で動かせます）</p>
-            <p class="field-help">正方形のわくの中を、指やマウスでゆっくり動かして合わせられます。</p>
+            <p class="field-help">縦長のわくの中を、指やマウスでゆっくり動かして合わせられます。</p>
             <div id="e-crop-stage" class="crop-stage" aria-label="音楽写真の位置調整エリア">
               <canvas id="e-crop-canvas"></canvas>
             </div>
@@ -677,12 +689,15 @@
         <div class="step-panel" data-e-step="4">
           <div class="card preview-card">
             <p class="field-label">できあがり確認</p>
-            <div class="canvas-frame ratio-1-1">
-              <canvas id="canvas-e" aria-label="できあがったジャズ・音楽紹介画像"></canvas>
+            <div class="canvas-frame ratio-4-5">
+              <canvas id="canvas-e" aria-hidden="true"></canvas>
+              <img id="preview-img-e" class="canvas-preview-img is-hidden" width="1080" height="1350" alt="できあがったジャズ・音楽紹介画像">
             </div>
+            <p class="longpress-hint">※ 上の写真を長押し（長く押す）しても「写真」に保存できます</p>
             <button type="button" id="e-save-image" class="btn btn-save mt-md">
               この写真をスマホに保存する
             </button>
+            <p id="e-save-hint" class="save-method-hint is-hidden"></p>
             <p id="e-save-feedback" class="feedback-msg is-hidden" role="status"></p>
             <div id="e-next-steps" class="next-steps-box"></div>
           </div>

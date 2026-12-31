@@ -1,4 +1,4 @@
-// Type D: Drink Introduction Photo Canvas Renderer (1080 x 1080 JPEG)
+// Type D: Drink Introduction Photo Canvas Renderer (1080 x 1350 JPEG)
 
 import {
   FONT_STACKS,
@@ -10,29 +10,31 @@ import {
   fitTextToBox
 } from './canvas-utils.js';
 
-export const TYPE_D_SIZE = 1080;
+export const TYPE_D_WIDTH = 1080;
+export const TYPE_D_HEIGHT = 1350;
 
 export async function renderDrinkPhotoCanvas(canvas, photoItem, state, showOverlay = true) {
   await ensureCanvasFonts();
 
-  canvas.width = TYPE_D_SIZE;
-  canvas.height = TYPE_D_SIZE;
+  canvas.width = TYPE_D_WIDTH;
+  canvas.height = TYPE_D_HEIGHT;
   const ctx = canvas.getContext('2d');
 
   ctx.fillStyle = '#241B14';
-  ctx.fillRect(0, 0, TYPE_D_SIZE, TYPE_D_SIZE);
+  ctx.fillRect(0, 0, TYPE_D_WIDTH, TYPE_D_HEIGHT);
 
   const borderW = showOverlay ? 26 : 0;
-  const innerSize = TYPE_D_SIZE - borderW * 2;
+  const innerW = TYPE_D_WIDTH - borderW * 2;
+  const innerH = TYPE_D_HEIGHT - borderW * 2;
 
   // 1. Warm orange outer frame (reproduces past post style)
   if (showOverlay) {
-    const frameGrad = ctx.createLinearGradient(0, 0, TYPE_D_SIZE, TYPE_D_SIZE);
+    const frameGrad = ctx.createLinearGradient(0, 0, TYPE_D_WIDTH, TYPE_D_HEIGHT);
     frameGrad.addColorStop(0, '#E8832A');
     frameGrad.addColorStop(0.5, '#D96B1B');
     frameGrad.addColorStop(1, '#C55614');
     ctx.fillStyle = frameGrad;
-    ctx.fillRect(0, 0, TYPE_D_SIZE, TYPE_D_SIZE);
+    ctx.fillRect(0, 0, TYPE_D_WIDTH, TYPE_D_HEIGHT);
   }
 
   // 2. Photo clipped inside frame (no heavy color filters so bottle labels stay readable)
@@ -44,17 +46,17 @@ export async function renderDrinkPhotoCanvas(canvas, photoItem, state, showOverl
         img,
         borderW,
         borderW,
-        innerSize,
-        innerSize,
+        innerW,
+        innerH,
         photoItem.offsetX || 0,
         photoItem.offsetY || 0,
         photoItem.zoom || 1
       );
     } catch {
-      drawPhotoFallbackPlaceholder(ctx, borderW, borderW, innerSize, innerSize, '写真を表示できませんでした');
+      drawPhotoFallbackPlaceholder(ctx, borderW, borderW, innerW, innerH, '写真を表示できませんでした');
     }
   } else {
-    drawPhotoFallbackPlaceholder(ctx, borderW, borderW, innerSize, innerSize, '写真がえらばれていません');
+    drawPhotoFallbackPlaceholder(ctx, borderW, borderW, innerW, innerH, '写真がえらばれていません');
   }
 
   if (!showOverlay) {
@@ -65,7 +67,7 @@ export async function renderDrinkPhotoCanvas(canvas, photoItem, state, showOverl
   ctx.save();
   ctx.strokeStyle = 'rgba(255, 248, 236, 0.72)';
   ctx.lineWidth = 3;
-  ctx.strokeRect(borderW + 1.5, borderW + 1.5, innerSize - 3, innerSize - 3);
+  ctx.strokeRect(borderW + 1.5, borderW + 1.5, innerW - 3, innerH - 3);
   ctx.restore();
 
   // 3. Bottom cream/white rounded panel with bold black Gothic drink name & short note
@@ -73,7 +75,7 @@ export async function renderDrinkPhotoCanvas(canvas, photoItem, state, showOverl
   const shortNote = (state.shortNote || '').trim();
 
   const panelMarginX = borderW + 30;
-  const panelW = TYPE_D_SIZE - panelMarginX * 2;
+  const panelW = TYPE_D_WIDTH - panelMarginX * 2;
   const maxTextW = panelW - 64;
 
   ctx.save();
@@ -107,7 +109,7 @@ export async function renderDrinkPhotoCanvas(canvas, photoItem, state, showOverl
   const padY = 26;
   const panelH = Math.max(122, padY * 2 + nameBlockH + gapY + noteBlockH);
   const panelX = panelMarginX;
-  const panelY = TYPE_D_SIZE - borderW - 28 - panelH;
+  const panelY = TYPE_D_HEIGHT - borderW - 32 - panelH;
 
   ctx.shadowColor = 'rgba(28, 16, 8, 0.32)';
   ctx.shadowBlur = 20;
@@ -134,7 +136,7 @@ export async function renderDrinkPhotoCanvas(canvas, photoItem, state, showOverl
 
   let cursorY = panelY + padY;
   for (const ln of nameFit.lines) {
-    ctx.fillText(ln, TYPE_D_SIZE / 2, cursorY, maxTextW);
+    ctx.fillText(ln, TYPE_D_WIDTH / 2, cursorY, maxTextW);
     cursorY += nameLineH;
   }
 
@@ -143,7 +145,7 @@ export async function renderDrinkPhotoCanvas(canvas, photoItem, state, showOverl
     cursorY += gapY;
     ctx.fillStyle = '#7C3210';
     ctx.font = `700 ${noteFit.fontSize}px ${FONT_STACKS.gothic}`;
-    ctx.fillText(noteFit.lines[0] || shortNote, TYPE_D_SIZE / 2, cursorY, maxTextW);
+    ctx.fillText(noteFit.lines[0] || shortNote, TYPE_D_WIDTH / 2, cursorY, maxTextW);
   }
 
   ctx.restore();

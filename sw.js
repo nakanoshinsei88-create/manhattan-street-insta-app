@@ -1,5 +1,5 @@
 // Lightweight Service Worker for Manhattan Street Instagram App
-const CACHE_NAME = 'ms-insta-app-v5';
+const CACHE_NAME = 'ms-insta-app-v6';
 const FONT_CACHE_NAME = 'ms-insta-fonts-v1';
 const APP_SHELL = [
   './',

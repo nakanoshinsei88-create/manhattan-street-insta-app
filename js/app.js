@@ -208,6 +208,44 @@ function copyTextToClipboard(text) {
   return synced;
 }
 
+function isIOSDevice() {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isIPhoneIPad = /iPhone|iPad|iPod/i.test(ua);
+  const isIPadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+  return isIPhoneIPad || isIPadOS;
+}
+
+function canUseWebShare() {
+  return typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+}
+
+function canShareImageFiles() {
+  if (!canUseWebShare()) return false;
+  if (typeof navigator.canShare !== 'function') return true;
+  try {
+    const testFile = new File([''], 'sample.jpg', { type: 'image/jpeg' });
+    return navigator.canShare({ files: [testFile] });
+  } catch {
+    return false;
+  }
+}
+
+function prefersShareSheetSave() {
+  return isIOSDevice() && canShareImageFiles();
+}
+
+const preparedPhotoCache = {
+  A: null,
+  B: null,
+  BAll: null,
+  C: null,
+  D: null,
+  E: null
+};
+
+const previewSyncSeq = { A: 0, B: 0, BAll: 0, C: 0, D: 0, E: 0 };
+
 function downloadCanvasImage(canvas, filename, mimeType = 'image/png', quality = 0.92) {
   return new Promise((resolve) => {
     const triggerDownload = (href) => {
@@ -254,29 +292,120 @@ function canvasToFile(canvas, filename, mimeType = 'image/png', quality = 0.92) 
   });
 }
 
-function canUseWebShare() {
-  return typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+async function syncPreviewImageAndCache(typeKey, canvas, imgId, filename, mimeType = 'image/png', quality = 0.92) {
+  const seq = ++previewSyncSeq[typeKey];
+  preparedPhotoCache[typeKey] = null;
+
+  const imgEl = $(imgId);
+  if (imgEl && canvas && canvas.width > 0 && canvas.height > 0) {
+    try {
+      imgEl.src = canvas.toDataURL(mimeType, quality);
+      imgEl.classList.remove('is-hidden');
+    } catch {
+      imgEl.classList.add('is-hidden');
+    }
+  }
+
+  const file = await canvasToFile(canvas, filename, mimeType, quality);
+  if (seq === previewSyncSeq[typeKey] && file) {
+    preparedPhotoCache[typeKey] = { file, filename, mimeType, quality };
+  }
+  return file;
 }
 
-function renderAfterSaveGuide(containerId, { getCurrentFile, allowAllShare = false, getAllFiles = null }) {
+function configurePrimarySaveUI(btnId, hintId, { allBtnId = null, totalCount = 1 } = {}) {
+  const btn = $(btnId);
+  const hint = $(hintId);
+  const allBtn = allBtnId ? $(allBtnId) : null;
+  const iosShare = prefersShareSheetSave();
+
+  if (btn) {
+    btn.textContent = iosShare ? '「写真」アプリに保存する' : 'この写真をスマホに保存する';
+  }
+  if (allBtn) {
+    allBtn.textContent = iosShare
+      ? 'すべての写真をまとめて「写真」に保存する'
+      : 'すべての写真を順番に保存する';
+  }
+  if (hint) {
+    if (iosShare) {
+      hint.textContent = totalCount > 1
+        ? '押して出た画面の「画像を保存」（複数枚のときは「〇枚の画像を保存」）をえらぶと、iPhoneの「写真」アプリに入ります。'
+        : '押して出た画面の「画像を保存」をえらぶと、iPhoneの「写真」アプリに入ります。';
+      hint.classList.remove('is-hidden');
+    } else {
+      hint.textContent = '';
+      hint.classList.add('is-hidden');
+    }
+  }
+}
+
+async function saveSinglePhotoSmart({
+  typeKey,
+  canvas,
+  filename,
+  mimeType = 'image/png',
+  quality = 0.92,
+  feedbackEl,
+  nextStepsId,
+  ensureRenderedFn = null
+}) {
+  if (prefersShareSheetSave()) {
+    const cached = preparedPhotoCache[typeKey];
+    let file = cached && cached.file && cached.filename === filename ? cached.file : null;
+    if (!file) {
+      if (ensureRenderedFn) await ensureRenderedFn();
+      file = await canvasToFile(canvas, filename, mimeType, quality);
+    }
+    if (file) {
+      try {
+        await navigator.share({ files: [file] });
+        showMessage(feedbackEl, '保存メニューをひらきました！「画像を保存」を押すと、iPhoneの「写真」アプリに入ります。');
+        markAfterSaveGuideSaved(nextStepsId);
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    // Fallback if share sheet was unavailable or blocked
+    if (ensureRenderedFn) await ensureRenderedFn();
+    await downloadCanvasImage(canvas, filename, mimeType, quality);
+    showMessage(feedbackEl, `「${filename}」を保存しました。「写真」アプリに入れたいときは、上の写真を長押しして「写真に保存」も使えます。`);
+    markAfterSaveGuideSaved(nextStepsId);
+    return;
+  }
+
+  if (ensureRenderedFn) await ensureRenderedFn();
+  await downloadCanvasImage(canvas, filename, mimeType, quality);
+  showMessage(feedbackEl, `「${filename}」をスマホに保存しました！下の「保存したあとの流れ」も確認してください。`);
+  markAfterSaveGuideSaved(nextStepsId);
+}
+
+function renderAfterSaveGuide(containerId, { getCurrentFile, allowAllShare = false, getAllFiles = null, downloadFallbackFn = null }) {
   const box = $(containerId);
   if (!box) return;
   box.classList.remove('is-saved-highlight');
 
-  const showShare = canUseWebShare();
+  const showShare = canShareImageFiles();
+  const iosShare = prefersShareSheetSave();
   box.innerHTML = `
     <p class="next-steps-title">保存したあとの流れ</p>
     ${showShare ? `
       <button type="button" class="btn btn-share js-share-photo">LINEや他のアプリに写真を送る</button>
-      <p class="next-steps-note">※iPhoneでは、このボタンから「画像を保存」をえらぶと、写真アプリにも入れられます。</p>
+      <p class="next-steps-note">${iosShare
+        ? '※LINEで送りたいときや、もう一度「画像を保存」を出したいときにも使えます。'
+        : '※InstagramやLINEに直接送りたいときは、こちらからも送れます。'}</p>
       ${allowAllShare ? '<button type="button" class="btn btn-secondary mt-sm js-share-all-photos">すべての写真をまとめてLINEなどで送る</button>' : ''}
       <p class="feedback-msg is-hidden js-share-feedback" role="status"></p>
+    ` : ''}
+    ${iosShare && downloadFallbackFn ? `
+      <button type="button" class="btn btn-text mt-sm js-download-fallback">「ファイル」アプリにダウンロード保存する</button>
     ` : ''}
     <details class="guide-details js-where-details">
       <summary>保存した写真はどこに入る？（iPhone・Android）</summary>
       <div class="guide-details-body">
-        <p><strong>iPhoneの方：</strong>画面の下（または上）に出る青い「↓」マーク、または「ファイル」アプリの中の「ダウンロード」に入ります。（「写真」アプリに入れたいときは、${showShare ? '上の「LINEや他のアプリに写真を送る」から「画像を保存」をえらぶか、' : ''}開いた写真の左下マークから「画像を保存」を押してください）</p>
-        <p><strong>Androidの方：</strong>「ファイル（Files）」アプリや「写真（フォト／ギャラリー）」の中の「ダウンロード」に入ります。</p>
+        <p><strong>iPhoneの方：</strong>上の緑の「『写真』アプリに保存する」ボタンを押して、出てきた画面の<strong>「画像を保存」</strong>をえらぶと、そのまま「写真」アプリに入ります。また、<strong>上の写真を長押し（長く押す）→「写真に保存」</strong>でもそのまま入れられます。（「ファイルにダウンロード保存」を使った場合は、「ファイル」アプリ内の「ダウンロード」に入ります）</p>
+        <p><strong>Androidの方：</strong>上の緑のボタンを押すと「ダウンロード」に保存され、そのまま「写真（フォト／ギャラリー）」やInstagramの写真一覧に表示されます。上の写真を長押ししても保存できます。</p>
       </div>
     </details>
     <div class="mt-md">
@@ -298,21 +427,18 @@ function renderAfterSaveGuide(containerId, { getCurrentFile, allowAllShare = fal
       try {
         const files = (await loadFilesFn()).filter(Boolean);
         if (!files.length) {
-          showMessage(shareFeedback, '写真の準備ができませんでした。上の「この写真をスマホに保存する」をお使いください。');
+          showMessage(shareFeedback, '写真の準備ができませんでした。上の写真を長押しして保存してください。');
           return;
         }
         if (navigator.canShare && !navigator.canShare({ files })) {
-          showMessage(shareFeedback, 'お使いの画面からは直接送れないため、上の「この写真をスマホに保存する」ボタンをお使いください。');
+          showMessage(shareFeedback, 'お使いの画面からは直接送れないため、上の保存ボタンまたは写真の長押しをお使いください。');
           return;
         }
-        await navigator.share({
-          files,
-          title: settings.storeNameJp || 'Manhattan Street'
-        });
+        await navigator.share({ files });
         showMessage(shareFeedback, '送る画面をひらきました！LINEや「画像を保存」をえらべます。');
       } catch (err) {
         if (err && err.name === 'AbortError') return;
-        showMessage(shareFeedback, '送る画面をひらけませんでした。上の「この写真をスマホに保存する」から保存してお使いください。');
+        showMessage(shareFeedback, '送る画面をひらけませんでした。上の写真を長押しして「写真に保存」をお試しください。');
       }
     };
 
@@ -326,6 +452,13 @@ function renderAfterSaveGuide(containerId, { getCurrentFile, allowAllShare = fal
         runShare(getAllFiles);
       });
     }
+  }
+
+  const dlFallbackBtn = box.querySelector('.js-download-fallback');
+  if (dlFallbackBtn && downloadFallbackFn) {
+    dlFallbackBtn.addEventListener('click', () => {
+      downloadFallbackFn();
+    });
   }
 }
 
@@ -982,14 +1115,20 @@ function renderStepA4() {
 let typeARenderSeq = 0;
 let typeARenderPromise = Promise.resolve();
 
+function getTypeAFilename() {
+  const mm = String(stateA.month).padStart(2, '0');
+  return `${stateA.year}-${mm}_calendar.png`;
+}
+
 function renderTypeACanvasNow() {
   const seq = ++typeARenderSeq;
   const canvas = $('canvas-a');
   const currentChar = getCurrentWomanIllustration();
-  const task = renderCalendarCanvas(canvas, stateA, settings, currentChar).then(() => {
+  const task = renderCalendarCanvas(canvas, stateA, settings, currentChar).then(async () => {
     if (seq !== typeARenderSeq) {
       return typeARenderPromise;
     }
+    await syncPreviewImageAndCache('A', canvas, 'preview-img-a', getTypeAFilename(), 'image/png', 0.92);
   });
   typeARenderPromise = task;
   return task;
@@ -998,12 +1137,23 @@ function renderTypeACanvasNow() {
 async function renderStepA5() {
   const canvas = $('canvas-a');
   hideMessage($('a-save-feedback'));
+  configurePrimarySaveUI('a-save-image', 'a-save-hint');
   await renderTypeACanvasNow();
   renderAfterSaveGuide('a-next-steps', {
     getCurrentFile: async () => {
+      const filename = getTypeAFilename();
+      if (preparedPhotoCache.A && preparedPhotoCache.A.filename === filename) {
+        return preparedPhotoCache.A.file;
+      }
       await renderTypeACanvasNow();
-      const mm = String(stateA.month).padStart(2, '0');
-      return canvasToFile(canvas, `${stateA.year}-${mm}_calendar.png`, 'image/png');
+      return (preparedPhotoCache.A && preparedPhotoCache.A.file) || canvasToFile(canvas, filename, 'image/png');
+    },
+    downloadFallbackFn: async () => {
+      await renderTypeACanvasNow();
+      const filename = getTypeAFilename();
+      await downloadCanvasImage(canvas, filename, 'image/png');
+      showMessage($('a-save-feedback'), `「${filename}」を「ファイル」アプリのダウンロードに保存しました。`);
+      markAfterSaveGuideSaved('a-next-steps');
     }
   });
   const decNote = $('a-december-caption-note');
@@ -1152,6 +1302,20 @@ function renderStepB3() {
   $('b-memo').value = stateB.memo || '';
 }
 
+async function buildAllTypeBFiles() {
+  const total = stateB.photos.length;
+  const offCanvas = document.createElement('canvas');
+  const files = [];
+  for (let i = 0; i < total; i++) {
+    const lbl = stateB.applyScope === 'first' ? i === 0 : true;
+    await renderEventPhotoCanvas(offCanvas, stateB.photos[i], stateB, lbl);
+    const filename = buildEventFilename(stateB.eventDate, stateB.eventName, i, total);
+    const file = await canvasToFile(offCanvas, filename, 'image/jpeg', 0.92);
+    if (file) files.push(file);
+  }
+  return files;
+}
+
 async function renderStepB4() {
   hideMessage($('b-save-feedback'));
   const total = stateB.photos.length;
@@ -1160,28 +1324,48 @@ async function renderStepB4() {
   $('b-result-pager').classList.toggle('is-hidden', total <= 1);
   $('b-save-all').classList.toggle('is-hidden', total <= 1);
   $('b-res-counter').textContent = `${stateB.resultIndex + 1} / ${Math.max(1, total)}枚目`;
+  configurePrimarySaveUI('b-save-current', 'b-save-hint', { allBtnId: 'b-save-all', totalCount: Math.max(1, total) });
 
   const photo = stateB.photos[stateB.resultIndex] || null;
   const showLabel = stateB.applyScope === 'first' ? stateB.resultIndex === 0 : true;
-  await renderEventPhotoCanvas($('canvas-b'), photo, stateB, showLabel);
+  const canvas = $('canvas-b');
+  await renderEventPhotoCanvas(canvas, photo, stateB, showLabel);
+
+  const currentFilename = buildEventFilename(stateB.eventDate, stateB.eventName, stateB.resultIndex, total);
+  await syncPreviewImageAndCache('B', canvas, 'preview-img-b', currentFilename, 'image/jpeg', 0.92);
+
+  // Pre-build all photo files in background for instant synchronous iOS multi-photo share
+  const allSeq = ++previewSyncSeq.BAll;
+  preparedPhotoCache.BAll = null;
+  if (total > 1) {
+    buildAllTypeBFiles().then((files) => {
+      if (allSeq === previewSyncSeq.BAll && files.length === total) {
+        preparedPhotoCache.BAll = { files };
+      }
+    }).catch(() => {});
+  }
 
   renderAfterSaveGuide('b-next-steps', {
-    getCurrentFile: () => {
+    getCurrentFile: async () => {
       const filename = buildEventFilename(stateB.eventDate, stateB.eventName, stateB.resultIndex, total);
-      return canvasToFile($('canvas-b'), filename, 'image/jpeg', 0.92);
+      if (preparedPhotoCache.B && preparedPhotoCache.B.filename === filename) {
+        return preparedPhotoCache.B.file;
+      }
+      return canvasToFile(canvas, filename, 'image/jpeg', 0.92);
     },
     allowAllShare: total > 1,
     getAllFiles: async () => {
-      const offCanvas = document.createElement('canvas');
-      const files = [];
-      for (let i = 0; i < total; i++) {
-        const lbl = stateB.applyScope === 'first' ? i === 0 : true;
-        await renderEventPhotoCanvas(offCanvas, stateB.photos[i], stateB, lbl);
-        const filename = buildEventFilename(stateB.eventDate, stateB.eventName, i, total);
-        const file = await canvasToFile(offCanvas, filename, 'image/jpeg', 0.92);
-        if (file) files.push(file);
+      if (preparedPhotoCache.BAll && preparedPhotoCache.BAll.files.length === total) {
+        return preparedPhotoCache.BAll.files;
       }
-      return files;
+      return buildAllTypeBFiles();
+    },
+    downloadFallbackFn: async () => {
+      if (stateB.photos.length === 0) return;
+      const filename = buildEventFilename(stateB.eventDate, stateB.eventName, stateB.resultIndex, stateB.photos.length);
+      await downloadCanvasImage(canvas, filename, 'image/jpeg', 0.92);
+      showMessage($('b-save-feedback'), `「${filename}」を「ファイル」アプリのダウンロードに保存しました。`);
+      markAfterSaveGuideSaved('b-next-steps');
     }
   });
 
@@ -1234,13 +1418,25 @@ function renderStepC2() {
 
 async function renderStepC3() {
   hideMessage($('c-save-feedback'));
+  configurePrimarySaveUI('c-save-image', 'c-save-hint');
   const canvas = $('canvas-c');
   await renderNoticeCanvas(canvas, stateC, settings, getCurrentWomanIllustration());
+  const datePart = stateC.startDate || todayKey;
+  const filename = `${datePart}_notice.png`;
+  await syncPreviewImageAndCache('C', canvas, 'preview-img-c', filename, 'image/png', 0.92);
   renderAfterSaveGuide('c-next-steps', {
     getCurrentFile: async () => {
+      if (preparedPhotoCache.C && preparedPhotoCache.C.filename === filename) {
+        return preparedPhotoCache.C.file;
+      }
       await renderNoticeCanvas(canvas, stateC, settings, getCurrentWomanIllustration());
-      const datePart = stateC.startDate || todayKey;
-      return canvasToFile(canvas, `${datePart}_notice.png`, 'image/png');
+      return canvasToFile(canvas, filename, 'image/png');
+    },
+    downloadFallbackFn: async () => {
+      await renderNoticeCanvas(canvas, stateC, settings, getCurrentWomanIllustration());
+      await downloadCanvasImage(canvas, filename, 'image/png');
+      showMessage($('c-save-feedback'), `「${filename}」を「ファイル」アプリのダウンロードに保存しました。`);
+      markAfterSaveGuideSaved('c-next-steps');
     }
   });
   renderCaptionWidget('c-caption-area', 'C', () => stateC, generateCaptionTypeC);
@@ -1327,10 +1523,23 @@ function renderStepD3() {
 
 async function renderStepD4() {
   hideMessage($('d-save-feedback'));
+  configurePrimarySaveUI('d-save-image', 'd-save-hint');
   const canvas = $('canvas-d');
   await renderDrinkPhotoCanvas(canvas, stateD.photo, stateD, true);
+  const filename = buildDrinkFilename(todayKey);
+  await syncPreviewImageAndCache('D', canvas, 'preview-img-d', filename, 'image/jpeg', 0.92);
   renderAfterSaveGuide('d-next-steps', {
-    getCurrentFile: () => canvasToFile(canvas, buildDrinkFilename(todayKey), 'image/jpeg', 0.92)
+    getCurrentFile: async () => {
+      if (preparedPhotoCache.D && preparedPhotoCache.D.filename === filename) {
+        return preparedPhotoCache.D.file;
+      }
+      return canvasToFile(canvas, filename, 'image/jpeg', 0.92);
+    },
+    downloadFallbackFn: async () => {
+      await downloadCanvasImage(canvas, filename, 'image/jpeg', 0.92);
+      showMessage($('d-save-feedback'), `「${filename}」を「ファイル」アプリのダウンロードに保存しました。`);
+      markAfterSaveGuideSaved('d-next-steps');
+    }
   });
   renderCaptionWidget('d-caption-area', 'D', () => stateD, generateCaptionTypeD);
 }
@@ -1424,10 +1633,23 @@ function renderStepE3() {
 
 async function renderStepE4() {
   hideMessage($('e-save-feedback'));
+  configurePrimarySaveUI('e-save-image', 'e-save-hint');
   const canvas = $('canvas-e');
   await renderMusicPhotoCanvas(canvas, stateE.photo, stateE, true);
+  const filename = buildMusicFilename(todayKey);
+  await syncPreviewImageAndCache('E', canvas, 'preview-img-e', filename, 'image/jpeg', 0.92);
   renderAfterSaveGuide('e-next-steps', {
-    getCurrentFile: () => canvasToFile(canvas, buildMusicFilename(todayKey), 'image/jpeg', 0.92)
+    getCurrentFile: async () => {
+      if (preparedPhotoCache.E && preparedPhotoCache.E.filename === filename) {
+        return preparedPhotoCache.E.file;
+      }
+      return canvasToFile(canvas, filename, 'image/jpeg', 0.92);
+    },
+    downloadFallbackFn: async () => {
+      await downloadCanvasImage(canvas, filename, 'image/jpeg', 0.92);
+      showMessage($('e-save-feedback'), `「${filename}」を「ファイル」アプリのダウンロードに保存しました。`);
+      markAfterSaveGuideSaved('e-next-steps');
+    }
   });
   renderCaptionWidget('e-caption-area', 'E', () => stateE, generateCaptionTypeE);
 }
@@ -1483,9 +1705,10 @@ function bindCropStageInteractions(stageId, getPhotoFn, redrawFn) {
     dragLastX = e.clientX;
     dragLastY = e.clientY;
     const rect = stage.getBoundingClientRect();
-    const scale = Math.max(1, rect.width / 2);
-    photo.offsetX = Math.max(-1, Math.min(1, (photo.offsetX || 0) + dx / scale));
-    photo.offsetY = Math.max(-1, Math.min(1, (photo.offsetY || 0) + dy / scale));
+    const scaleX = Math.max(1, rect.width / 2);
+    const scaleY = Math.max(1, rect.height / 2);
+    photo.offsetX = Math.max(-1, Math.min(1, (photo.offsetX || 0) + dx / scaleX));
+    photo.offsetY = Math.max(-1, Math.min(1, (photo.offsetY || 0) + dy / scaleY));
     redrawFn();
   });
 
@@ -1762,12 +1985,16 @@ function bindEvents() {
     const btn = $('a-save-image');
     btn.disabled = true;
     try {
-      await renderTypeACanvasNow();
-      const mm = String(stateA.month).padStart(2, '0');
-      const filename = `${stateA.year}-${mm}_calendar.png`;
-      await downloadCanvasImage($('canvas-a'), filename, 'image/png');
-      showMessage($('a-save-feedback'), `「${filename}」をスマホに保存しました！下の「保存したあとの流れ」も確認してください。`);
-      markAfterSaveGuideSaved('a-next-steps');
+      await saveSinglePhotoSmart({
+        typeKey: 'A',
+        canvas: $('canvas-a'),
+        filename: getTypeAFilename(),
+        mimeType: 'image/png',
+        quality: 0.92,
+        feedbackEl: $('a-save-feedback'),
+        nextStepsId: 'a-next-steps',
+        ensureRenderedFn: renderTypeACanvasNow
+      });
     } finally {
       btn.disabled = false;
     }
@@ -1816,44 +2043,8 @@ function bindEvents() {
     persistCurrentDraft();
   });
 
-  // Interactive Drag-to-pan on Crop Stage
-  const cropStage = $('b-crop-stage');
-  let dragging = false;
-  let dragLastX = 0;
-  let dragLastY = 0;
-
-  cropStage.addEventListener('pointerdown', (e) => {
-    const photo = stateB.photos[stateB.activePhotoIndex];
-    if (!photo) return;
-    dragging = true;
-    dragLastX = e.clientX;
-    dragLastY = e.clientY;
-    cropStage.setPointerCapture(e.pointerId);
-  });
-
-  cropStage.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    const photo = stateB.photos[stateB.activePhotoIndex];
-    if (!photo) return;
-    const dx = e.clientX - dragLastX;
-    const dy = e.clientY - dragLastY;
-    dragLastX = e.clientX;
-    dragLastY = e.clientY;
-    const rect = cropStage.getBoundingClientRect();
-    const scale = Math.max(1, rect.width / 2);
-    photo.offsetX = Math.max(-1, Math.min(1, (photo.offsetX || 0) + dx / scale));
-    photo.offsetY = Math.max(-1, Math.min(1, (photo.offsetY || 0) + dy / scale));
-    drawCropStageB();
-  });
-
-  const endDrag = () => {
-    if (dragging) {
-      dragging = false;
-      persistCurrentDraft();
-    }
-  };
-  cropStage.addEventListener('pointerup', endDrag);
-  cropStage.addEventListener('pointercancel', endDrag);
+  // Interactive Drag-to-pan on Crop Stage (4:5 portrait)
+  bindCropStageInteractions('b-crop-stage', () => stateB.photos[stateB.activePhotoIndex], drawCropStageB);
 
   $('b-zoom-in').addEventListener('click', () => {
     const photo = stateB.photos[stateB.activePhotoIndex];
@@ -1951,25 +2142,63 @@ function bindEvents() {
 
   $('b-save-current').addEventListener('click', async () => {
     if (stateB.photos.length === 0) return;
-    const filename = buildEventFilename(stateB.eventDate, stateB.eventName, stateB.resultIndex, stateB.photos.length);
-    await downloadCanvasImage($('canvas-b'), filename, 'image/jpeg', 0.92);
-    showMessage($('b-save-feedback'), `「${filename}」をスマホに保存しました！下の「保存したあとの流れ」も確認してください。`);
-    markAfterSaveGuideSaved('b-next-steps');
+    const btn = $('b-save-current');
+    btn.disabled = true;
+    try {
+      const filename = buildEventFilename(stateB.eventDate, stateB.eventName, stateB.resultIndex, stateB.photos.length);
+      await saveSinglePhotoSmart({
+        typeKey: 'B',
+        canvas: $('canvas-b'),
+        filename,
+        mimeType: 'image/jpeg',
+        quality: 0.92,
+        feedbackEl: $('b-save-feedback'),
+        nextStepsId: 'b-next-steps'
+      });
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   $('b-save-all').addEventListener('click', async () => {
     const total = stateB.photos.length;
     if (total === 0) return;
-    const offCanvas = document.createElement('canvas');
-    for (let i = 0; i < total; i++) {
-      const showLabel = stateB.applyScope === 'first' ? i === 0 : true;
-      await renderEventPhotoCanvas(offCanvas, stateB.photos[i], stateB, showLabel);
-      const filename = buildEventFilename(stateB.eventDate, stateB.eventName, i, total);
-      await downloadCanvasImage(offCanvas, filename, 'image/jpeg', 0.92);
-      await new Promise((r) => setTimeout(r, 350));
+    const btn = $('b-save-all');
+    btn.disabled = true;
+    try {
+      if (prefersShareSheetSave()) {
+        const cachedAll = preparedPhotoCache.BAll;
+        let files = cachedAll && Array.isArray(cachedAll.files) && cachedAll.files.length === total
+          ? cachedAll.files
+          : null;
+        if (!files) {
+          files = await buildAllTypeBFiles();
+        }
+        if (files && files.length > 0 && (!navigator.canShare || navigator.canShare({ files }))) {
+          try {
+            await navigator.share({ files });
+            showMessage($('b-save-feedback'), `保存メニューをひらきました！「${files.length}枚の画像を保存」を押すと、まとめてiPhoneの「写真」アプリに入ります。`);
+            markAfterSaveGuideSaved('b-next-steps');
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+      }
+
+      const offCanvas = document.createElement('canvas');
+      for (let i = 0; i < total; i++) {
+        const showLabel = stateB.applyScope === 'first' ? i === 0 : true;
+        await renderEventPhotoCanvas(offCanvas, stateB.photos[i], stateB, showLabel);
+        const filename = buildEventFilename(stateB.eventDate, stateB.eventName, i, total);
+        await downloadCanvasImage(offCanvas, filename, 'image/jpeg', 0.92);
+        await new Promise((r) => setTimeout(r, 350));
+      }
+      showMessage($('b-save-feedback'), `${total}枚の写真をスマホに保存しました！下の「保存したあとの流れ」も確認してください。`);
+      markAfterSaveGuideSaved('b-next-steps');
+    } finally {
+      btn.disabled = false;
     }
-    showMessage($('b-save-feedback'), `${total}枚の写真をスマホに保存しました！下の「保存したあとの流れ」も確認してください。`);
-    markAfterSaveGuideSaved('b-next-steps');
   });
 
   $('b-btn-back').addEventListener('click', () => {
@@ -2091,12 +2320,18 @@ function bindEvents() {
     btn.disabled = true;
     try {
       const canvas = $('canvas-c');
-      await renderNoticeCanvas(canvas, stateC, settings, getCurrentWomanIllustration());
       const datePart = stateC.startDate || todayKey;
       const filename = `${datePart}_notice.png`;
-      await downloadCanvasImage(canvas, filename, 'image/png');
-      showMessage($('c-save-feedback'), `「${filename}」をスマホに保存しました！下の「保存したあとの流れ」も確認してください。`);
-      markAfterSaveGuideSaved('c-next-steps');
+      await saveSinglePhotoSmart({
+        typeKey: 'C',
+        canvas,
+        filename,
+        mimeType: 'image/png',
+        quality: 0.92,
+        feedbackEl: $('c-save-feedback'),
+        nextStepsId: 'c-next-steps',
+        ensureRenderedFn: () => renderNoticeCanvas(canvas, stateC, settings, getCurrentWomanIllustration())
+      });
     } finally {
       btn.disabled = false;
     }
@@ -2202,10 +2437,22 @@ function bindEvents() {
   });
 
   $('d-save-image').addEventListener('click', async () => {
-    const filename = buildDrinkFilename(todayKey);
-    await downloadCanvasImage($('canvas-d'), filename, 'image/jpeg', 0.92);
-    showMessage($('d-save-feedback'), `「${filename}」をスマホに保存しました！下の「保存したあとの流れ」も確認してください。`);
-    markAfterSaveGuideSaved('d-next-steps');
+    const btn = $('d-save-image');
+    btn.disabled = true;
+    try {
+      const filename = buildDrinkFilename(todayKey);
+      await saveSinglePhotoSmart({
+        typeKey: 'D',
+        canvas: $('canvas-d'),
+        filename,
+        mimeType: 'image/jpeg',
+        quality: 0.92,
+        feedbackEl: $('d-save-feedback'),
+        nextStepsId: 'd-next-steps'
+      });
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   $('d-btn-back').addEventListener('click', () => {
@@ -2331,10 +2578,22 @@ function bindEvents() {
   });
 
   $('e-save-image').addEventListener('click', async () => {
-    const filename = buildMusicFilename(todayKey);
-    await downloadCanvasImage($('canvas-e'), filename, 'image/jpeg', 0.92);
-    showMessage($('e-save-feedback'), `「${filename}」をスマホに保存しました！下の「保存したあとの流れ」も確認してください。`);
-    markAfterSaveGuideSaved('e-next-steps');
+    const btn = $('e-save-image');
+    btn.disabled = true;
+    try {
+      const filename = buildMusicFilename(todayKey);
+      await saveSinglePhotoSmart({
+        typeKey: 'E',
+        canvas: $('canvas-e'),
+        filename,
+        mimeType: 'image/jpeg',
+        quality: 0.92,
+        feedbackEl: $('e-save-feedback'),
+        nextStepsId: 'e-next-steps'
+      });
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   $('e-btn-back').addEventListener('click', () => {

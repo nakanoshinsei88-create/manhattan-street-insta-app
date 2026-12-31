@@ -1,4 +1,4 @@
-// Type B: Event Report Photo Canvas Renderer (1080 x 1080 JPEG)
+// Type B: Event Report Photo Canvas Renderer (1080 x 1350 JPEG)
 
 import { formatDotDateJP } from './holidays.js';
 import {
@@ -10,17 +10,18 @@ import {
   drawPhotoFallbackPlaceholder
 } from './canvas-utils.js';
 
-export const TYPE_B_SIZE = 1080;
+export const TYPE_B_WIDTH = 1080;
+export const TYPE_B_HEIGHT = 1350;
 
 export async function renderEventPhotoCanvas(canvas, photoItem, state, showLabel = true) {
   await ensureCanvasFonts();
 
-  canvas.width = TYPE_B_SIZE;
-  canvas.height = TYPE_B_SIZE;
+  canvas.width = TYPE_B_WIDTH;
+  canvas.height = TYPE_B_HEIGHT;
   const ctx = canvas.getContext('2d');
 
   ctx.fillStyle = '#1C1917';
-  ctx.fillRect(0, 0, TYPE_B_SIZE, TYPE_B_SIZE);
+  ctx.fillRect(0, 0, TYPE_B_WIDTH, TYPE_B_HEIGHT);
 
   if (photoItem && photoItem.dataUrl) {
     try {
@@ -30,17 +31,17 @@ export async function renderEventPhotoCanvas(canvas, photoItem, state, showLabel
         img,
         0,
         0,
-        TYPE_B_SIZE,
-        TYPE_B_SIZE,
+        TYPE_B_WIDTH,
+        TYPE_B_HEIGHT,
         photoItem.offsetX || 0,
         photoItem.offsetY || 0,
         photoItem.zoom || 1
       );
     } catch {
-      drawPhotoFallbackPlaceholder(ctx, 0, 0, TYPE_B_SIZE, TYPE_B_SIZE, '写真を表示できませんでした');
+      drawPhotoFallbackPlaceholder(ctx, 0, 0, TYPE_B_WIDTH, TYPE_B_HEIGHT, '写真を表示できませんでした');
     }
   } else {
-    drawPhotoFallbackPlaceholder(ctx, 0, 0, TYPE_B_SIZE, TYPE_B_SIZE, '写真がえらばれていません');
+    drawPhotoFallbackPlaceholder(ctx, 0, 0, TYPE_B_WIDTH, TYPE_B_HEIGHT, '写真がえらばれていません');
   }
 
   if (!showLabel) {
@@ -70,12 +71,12 @@ export async function renderEventPhotoCanvas(canvas, photoItem, state, showLabel
   const padX = 36;
   const padY = 24;
   const lineGap = 12;
-  const boxW = Math.min(TYPE_B_SIZE - 80, Math.max(dateW, eventW) + padX * 2);
+  const boxW = Math.min(TYPE_B_WIDTH - 80, Math.max(dateW, eventW) + padX * 2);
   const boxH = padY * 2 + dateFontSize + lineGap + eventFontSize;
 
   const margin = 40;
   const isLeft = state.labelPosition === 'top-left';
-  const boxX = isLeft ? margin : TYPE_B_SIZE - margin - boxW;
+  const boxX = isLeft ? margin : TYPE_B_WIDTH - margin - boxW;
   const boxY = margin;
 
   // Black rounded rectangle label

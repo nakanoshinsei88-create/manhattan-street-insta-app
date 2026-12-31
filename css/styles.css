@@ -638,7 +638,8 @@ textarea:focus-visible {
 }
 
 .toggle-btn.is-selected,
-.pill-btn.is-selected {
+.pill-btn.is-selected,
+.chip-btn.is-selected {
   background: var(--primary);
   color: #FFFFFF;
   border-color: var(--primary);
@@ -661,6 +662,12 @@ textarea:focus-visible {
   min-height: 50px;
   font-size: 18px;
   background: var(--bg-soft);
+}
+
+.chip-btn.is-selected {
+  background: var(--primary);
+  color: #FFFFFF;
+  border-color: var(--primary);
 }
 
 /* Interactive Calendar Editor (Step A3) */

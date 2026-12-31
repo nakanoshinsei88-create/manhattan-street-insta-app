@@ -73,6 +73,20 @@
             <span class="choice-desc">臨時休業や大切なお知らせの案内画像を作ります</span>
             <span class="choice-arrow" aria-hidden="true">これを作る →</span>
           </button>
+
+          <button type="button" class="choice-card" data-start-type="D">
+            <span class="choice-badge">正方形の写真</span>
+            <span class="choice-title">お酒の銘柄紹介</span>
+            <span class="choice-desc">ウイスキーやワインなどの写真に銘柄名とひとことを入れます</span>
+            <span class="choice-arrow" aria-hidden="true">これを作る →</span>
+          </button>
+
+          <button type="button" class="choice-card" data-start-type="E">
+            <span class="choice-badge">正方形の写真</span>
+            <span class="choice-title">ジャズ・音楽紹介</span>
+            <span class="choice-desc">レコードや店内の写真に曲名とアーティスト名を入れます</span>
+            <span class="choice-arrow" aria-hidden="true">これを作る →</span>
+          </button>
         </div>
 
         <div class="home-store-box">
@@ -448,6 +462,192 @@
         </div>
       </section>
 
+      <!-- ==================== TYPE D: DRINK INTRO WIZARD ==================== -->
+      <section id="view-type-d" class="view" aria-labelledby="d-step-heading">
+        <div class="step-header">
+          <div class="step-meta">
+            <span class="step-type-label">お酒の銘柄紹介</span>
+            <span class="step-count" id="d-step-count">ステップ 1 / 4</span>
+          </div>
+          <div class="step-bar" aria-hidden="true">
+            <div class="step-bar-fill" id="d-step-bar"></div>
+          </div>
+          <h2 id="d-step-heading" class="step-title">写真をえらんでください</h2>
+        </div>
+
+        <!-- Step D1: Bottle/Glass Photo & Framing -->
+        <div class="step-panel" data-d-step="1">
+          <div class="card">
+            <label for="d-photo-file" class="btn btn-primary btn-file-label">
+              ボトルやグラスの写真をえらぶ
+            </label>
+            <input type="file" id="d-photo-file" class="sr-only" accept="image/*">
+            <p class="field-help mt-sm" id="d-photo-status">まだ写真がえらばれていません。</p>
+          </div>
+
+          <div id="d-crop-card" class="card is-hidden">
+            <p class="field-label">うつり方のちょうせい（指で動かせます）</p>
+            <p class="field-help">ラベルが見やすい位置に、指やマウスでゆっくり動かして合わせられます。</p>
+            <div id="d-crop-stage" class="crop-stage" aria-label="お酒写真の位置調整エリア">
+              <canvas id="d-crop-canvas"></canvas>
+            </div>
+            <div class="crop-controls">
+              <button type="button" id="d-zoom-out" class="btn btn-secondary btn-compact">少し引く</button>
+              <button type="button" id="d-crop-reset" class="btn btn-secondary btn-compact">もとに戻す</button>
+              <button type="button" id="d-zoom-in" class="btn btn-secondary btn-compact">少し寄る</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step D2: Category, Drink Name & Short Note -->
+        <div class="step-panel" data-d-step="2">
+          <div class="card">
+            <p class="field-label">お酒の種類をえらぶ</p>
+            <div id="d-category-choices" class="chip-grid"></div>
+
+            <label for="d-drink-name" class="field-label mt-md">お酒の銘柄名</label>
+            <input type="text" id="d-drink-name" class="text-input" placeholder="例：山崎、JIN7 など" maxlength="28">
+          </div>
+
+          <div class="card">
+            <label for="d-short-note" class="field-label">写真に入れる短いひとこと（1行・書かなくてもOK）</label>
+            <div class="chip-grid mb-sm">
+              <button type="button" class="chip-btn" data-d-note-preset="今夜のおすすめ">今夜のおすすめ</button>
+              <button type="button" class="chip-btn" data-d-note-preset="華やかな香りの一杯">華やかな香りの一杯</button>
+              <button type="button" class="chip-btn" data-d-note-preset="ゆったり味わう夜に">ゆったり味わう夜に</button>
+              <button type="button" class="chip-btn" data-d-note-preset="">入れない</button>
+            </div>
+            <input type="text" id="d-short-note" class="text-input" placeholder="例：華やかな香りの一杯" maxlength="24">
+          </div>
+        </div>
+
+        <!-- Step D3: Tasting Notes for Caption -->
+        <div class="step-panel" data-d-step="3">
+          <div class="card">
+            <p class="field-help">ここは「文章」を作るときに使うメモです。書かなくても「つぎへ」で進めます。</p>
+            <label for="d-memo" class="field-label mt-sm">味わいやおすすめポイントのメモ</label>
+            <textarea id="d-memo" class="textarea-input" rows="4" placeholder="例：バニラのような甘い香りと、すっきりした余韻が楽しめます。ロックやハイボールもおすすめです。"></textarea>
+          </div>
+        </div>
+
+        <!-- Step D4: Preview, Save & Captions -->
+        <div class="step-panel" data-d-step="4">
+          <div class="card preview-card">
+            <p class="field-label">できあがり確認</p>
+            <div class="canvas-frame ratio-1-1">
+              <canvas id="canvas-d" aria-label="できあがったお酒紹介画像"></canvas>
+            </div>
+            <button type="button" id="d-save-image" class="btn btn-save mt-md">
+              この写真をスマホに保存する
+            </button>
+            <p id="d-save-feedback" class="feedback-msg is-hidden" role="status"></p>
+            <div id="d-next-steps" class="next-steps-box"></div>
+          </div>
+
+          <div id="d-caption-area" class="caption-area"></div>
+        </div>
+
+        <div class="wizard-nav">
+          <button type="button" id="d-btn-back" class="btn btn-secondary">もどる</button>
+          <button type="button" id="d-btn-next" class="btn btn-primary">つぎへ</button>
+        </div>
+      </section>
+
+      <!-- ==================== TYPE E: JAZZ / MUSIC WIZARD ==================== -->
+      <section id="view-type-e" class="view" aria-labelledby="e-step-heading">
+        <div class="step-header">
+          <div class="step-meta">
+            <span class="step-type-label">ジャズ・音楽紹介</span>
+            <span class="step-count" id="e-step-count">ステップ 1 / 4</span>
+          </div>
+          <div class="step-bar" aria-hidden="true">
+            <div class="step-bar-fill" id="e-step-bar"></div>
+          </div>
+          <h2 id="e-step-heading" class="step-title">写真をえらんでください</h2>
+        </div>
+
+        <!-- Step E1: Record / Speaker / Counter Photo & Framing -->
+        <div class="step-panel" data-e-step="1">
+          <div class="card">
+            <label for="e-photo-file" class="btn btn-primary btn-file-label">
+              レコードや店内の写真をえらぶ
+            </label>
+            <input type="file" id="e-photo-file" class="sr-only" accept="image/*">
+            <p class="field-help mt-sm" id="e-photo-status">まだ写真がえらばれていません。</p>
+          </div>
+
+          <div id="e-crop-card" class="card is-hidden">
+            <p class="field-label">うつり方のちょうせい（指で動かせます）</p>
+            <p class="field-help">正方形のわくの中を、指やマウスでゆっくり動かして合わせられます。</p>
+            <div id="e-crop-stage" class="crop-stage" aria-label="音楽写真の位置調整エリア">
+              <canvas id="e-crop-canvas"></canvas>
+            </div>
+            <div class="crop-controls">
+              <button type="button" id="e-zoom-out" class="btn btn-secondary btn-compact">少し引く</button>
+              <button type="button" id="e-crop-reset" class="btn btn-secondary btn-compact">もとに戻す</button>
+              <button type="button" id="e-zoom-in" class="btn btn-secondary btn-compact">少し寄る</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step E2: Artist, Track/Album & Mood -->
+        <div class="step-panel" data-e-step="2">
+          <div class="card">
+            <label for="e-artist-name" class="field-label">アーティスト名</label>
+            <input type="text" id="e-artist-name" class="text-input" placeholder="例：Bill Evans、Miles Davis など" maxlength="40">
+
+            <label for="e-track-title" class="field-label mt-md">曲名またはアルバム名</label>
+            <input type="text" id="e-track-title" class="text-input" placeholder="例：Waltz for Debby など" maxlength="44">
+
+            <p class="field-label mt-md">写真の上段に入れる英語ラベル</p>
+            <div class="toggle-pair">
+              <button type="button" class="toggle-btn" id="e-heading-jazz" data-e-heading="TONIGHT'S JAZZ">TONIGHT'S JAZZ</button>
+              <button type="button" class="toggle-btn" id="e-heading-bgm" data-e-heading="BGM SELECTION">BGM SELECTION</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <p class="field-label">音楽の雰囲気（文章に使います）</p>
+            <div id="e-mood-choices" class="chip-grid mb-sm"></div>
+            <div id="e-custom-mood-wrap" class="mt-sm is-hidden">
+              <label for="e-custom-mood" class="field-label">雰囲気を自由に入力</label>
+              <input type="text" id="e-custom-mood" class="text-input" placeholder="例：冬の静かな夜に合う" maxlength="30">
+            </div>
+          </div>
+        </div>
+
+        <!-- Step E3: Optional Music & Drink Pairing Memo -->
+        <div class="step-panel" data-e-step="3">
+          <div class="card">
+            <p class="field-help">ここは「文章」を作るときに使うメモです。書かなくても「つぎへ」で進めます。</p>
+            <label for="e-memo" class="field-label mt-sm">ひとことメモ・合いそうなお酒</label>
+            <textarea id="e-memo" class="textarea-input" rows="4" placeholder="例：ピアノのやさしい音色が響きます。今夜はウイスキーの水割りと一緒にいかがですか。"></textarea>
+          </div>
+        </div>
+
+        <!-- Step E4: Preview, Save & Captions -->
+        <div class="step-panel" data-e-step="4">
+          <div class="card preview-card">
+            <p class="field-label">できあがり確認</p>
+            <div class="canvas-frame ratio-1-1">
+              <canvas id="canvas-e" aria-label="できあがったジャズ・音楽紹介画像"></canvas>
+            </div>
+            <button type="button" id="e-save-image" class="btn btn-save mt-md">
+              この写真をスマホに保存する
+            </button>
+            <p id="e-save-feedback" class="feedback-msg is-hidden" role="status"></p>
+            <div id="e-next-steps" class="next-steps-box"></div>
+          </div>
+
+          <div id="e-caption-area" class="caption-area"></div>
+        </div>
+
+        <div class="wizard-nav">
+          <button type="button" id="e-btn-back" class="btn btn-secondary">もどる</button>
+          <button type="button" id="e-btn-next" class="btn btn-primary">つぎへ</button>
+        </div>
+      </section>
+
       <!-- ==================== SETTINGS VIEW ==================== -->
       <section id="view-settings" class="view" aria-labelledby="settings-title">
         <div class="step-header">
@@ -462,6 +662,9 @@
 
             <label for="set-store-jp" class="field-label mt-md">お店の名前（日本語）</label>
             <input type="text" id="set-store-jp" class="text-input" required>
+
+            <label for="set-instagram" class="field-label mt-md">Instagramアカウント</label>
+            <input type="text" id="set-instagram" class="text-input" placeholder="@manhattan.street.kagoshima">
 
             <label for="set-hours" class="field-label mt-md">営業時間</label>
             <input type="text" id="set-hours" class="text-input" required>

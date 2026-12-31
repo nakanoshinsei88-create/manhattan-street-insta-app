@@ -7,6 +7,7 @@ const ILLUSTRATION_KEY = 'ms_insta_woman_illustration_v1';
 export const DEFAULT_SETTINGS = {
   storeNameEn: 'Manhattan Street',
   storeNameJp: 'マンハッタンストリート',
+  instagramHandle: '@manhattan.street.kagoshima',
   hours: '20:00-0:00',
   closedDaysText: '日曜・月曜・祝日',
   address: '鹿児島市千日町9-21 第2ウエノビル2階',
@@ -120,6 +121,12 @@ function sanitizeDraftForStorage(draft) {
     copy.typeB.photos = copy.typeB.photos
       .filter((p) => p && typeof p.dataUrl === 'string' && p.dataUrl.length <= 250000)
       .slice(0, 3);
+  }
+  if (copy.typeD && copy.typeD.photo && typeof copy.typeD.photo.dataUrl === 'string' && copy.typeD.photo.dataUrl.length > 250000) {
+    copy.typeD.photo = null;
+  }
+  if (copy.typeE && copy.typeE.photo && typeof copy.typeE.photo.dataUrl === 'string' && copy.typeE.photo.dataUrl.length > 250000) {
+    copy.typeE.photo = null;
   }
   return copy;
 }

@@ -124,6 +124,90 @@ export function generateCaptionTypeC(state, settings) {
   return lines.join('\n');
 }
 
+function getHashtagsForDrink(drinkCategory) {
+  const cat = (drinkCategory || '').trim();
+  const map = {
+    'ウイスキー': '#天文館 #天文館バー #1人飲み #ウイスキー #バー好きと繋がりたい',
+    'ワイン': '#天文館 #天文館バー #1人飲み #ワイン #ワイン好きな人と繋がりたい',
+    '日本酒': '#天文館 #天文館バー #1人飲み #日本酒 #日本酒好きな人と繋がりたい',
+    'クラフトジン': '#天文館 #天文館バー #1人飲み #クラフトジン #ジン好きと繋がりたい',
+    '焼酎': '#天文館 #天文館バー #1人飲み #焼酎 #鹿児島焼酎',
+    'カクテル・その他': '#天文館 #天文館バー #1人飲み #カクテル #バー好きと繋がりたい'
+  };
+  return map[cat] || '#天文館 #天文館バー #1人飲み #お酒 #バー好きと繋がりたい';
+}
+
+export function generateCaptionTypeD(state, settings) {
+  const now = new Date();
+  const month = now.getMonth() + 1;
+  const meta = SEASONAL_META[month] || SEASONAL_META[1];
+  const category = (state.drinkCategory || 'ウイスキー').trim();
+  const drinkName = (state.drinkName || 'おすすめの一杯').trim();
+  const shortNote = (state.shortNote || '').trim();
+  const memo = (state.memo || '').trim();
+
+  const lines = [];
+  lines.push('🥂 こんばんは。');
+  lines.push('');
+  lines.push(meta.eventSeasonGreeting);
+  lines.push('');
+  lines.push(`今夜のおすすめは、${category}の「${drinkName}」です。`);
+
+  if (shortNote) {
+    lines.push(`${shortNote}をお楽しみいただけます。`);
+  }
+  lines.push('');
+
+  if (memo) {
+    lines.push(memo);
+    lines.push('');
+  }
+
+  lines.push(`今夜も${settings.storeNameJp}のカウンターでお待ちしております。`);
+  lines.push('');
+  lines.push(getHashtagsForDrink(category));
+
+  return lines.join('\n');
+}
+
+export function generateCaptionTypeE(state, settings) {
+  const artistName = (state.artistName || '').trim();
+  const trackTitle = (state.trackTitle || '').trim();
+  const mood = (state.mood || '').trim();
+  const memo = (state.memo || '').trim();
+
+  const lines = [];
+  lines.push('🎵 こんばんは。');
+  lines.push('');
+
+  if (artistName && trackTitle) {
+    lines.push(`今夜のBGMは、${artistName}の「${trackTitle}」をお届けしています。`);
+  } else if (trackTitle) {
+    lines.push(`今夜のBGMは、「${trackTitle}」をお届けしています。`);
+  } else if (artistName) {
+    lines.push(`今夜のBGMは、${artistName}の演奏をお届けしています。`);
+  } else {
+    lines.push('今夜も店内には心地よいジャズが流れています。');
+  }
+  lines.push('');
+
+  if (mood) {
+    lines.push(`${mood}の夜にぴったりの一曲です。`);
+  }
+  if (memo) {
+    lines.push(memo);
+  }
+  if (mood || memo) {
+    lines.push('');
+  }
+
+  lines.push(`心地よいジャズとお酒で、${settings.storeNameJp}にてゆったりとした夜をお過ごしください。`);
+  lines.push('');
+  lines.push('#天文館 #天文館バー #1人飲み #ジャズバー #ジャズのある暮らし');
+
+  return lines.join('\n');
+}
+
 export function generateGeminiPrompt(type, state, settings) {
   const commonRules = [
     `あなたは鹿児島・天文館の落ち着いたバー「${settings.storeNameJp}（${settings.storeNameEn}）」のスタッフに代わって、Instagram投稿用の文章を作成するアシスタントです。`,
@@ -186,6 +270,52 @@ export function generateGeminiPrompt(type, state, settings) {
       '2. 当日の様子とご来店への感謝（メモの内容を自然に盛り込む）',
       ...(state.nextDate ? [`3. 「次回の${eventName}は${formatMonthDayJP(state.nextDate)}を予定しております。」`] : []),
       '4. 温かな結びの言葉＋最後に指定のハッシュタグ5個',
+      '',
+      'そのままInstagramにコピーして使える文章だけを出力してください。'
+    ].join('\n');
+  }
+
+  if (type === 'D') {
+    const category = (state.drinkCategory || 'ウイスキー').trim();
+    const drinkName = (state.drinkName || 'おすすめの一杯').trim();
+    const hashtags = getHashtagsForDrink(category);
+    return [
+      ...commonRules,
+      '・季節やテーマに合う絵文字は冒頭付近に1個だけ使う',
+      `・ハッシュタグは末尾に次の5個だけをつける：${hashtags}`,
+      '',
+      '【作成してほしい投稿：お酒の銘柄紹介】',
+      `・お酒の種類：${category}`,
+      `・銘柄名：${drinkName}`,
+      ...(state.shortNote && state.shortNote.trim() ? [`・画像に入れた一言：${state.shortNote.trim()}`] : []),
+      ...(state.memo && state.memo.trim() ? [`・味わいやおすすめポイントのメモ：${state.memo.trim()}`] : []),
+      '',
+      '【文章の構成】',
+      '1. 「こんばんは。」＋季節や今夜の挨拶',
+      '2. 銘柄のやさしい紹介と味わいの魅力（メモの内容を自然に盛り込む）',
+      '3. 「今夜もカウンターでお待ちしております。」＋最後に指定のハッシュタグ5個',
+      '',
+      'そのままInstagramにコピーして使える文章だけを出力してください。'
+    ].join('\n');
+  }
+
+  if (type === 'E') {
+    const hashtags = '#天文館 #天文館バー #1人飲み #ジャズバー #ジャズのある暮らし';
+    return [
+      ...commonRules,
+      '・音楽や夜に合う絵文字は冒頭付近に1個だけ使う',
+      `・ハッシュタグは末尾に次の5個だけをつける：${hashtags}`,
+      '',
+      '【作成してほしい投稿：ジャズ・音楽紹介】',
+      `・アーティスト名：${(state.artistName || '').trim() || '未入力'}`,
+      `・曲名またはアルバム名：${(state.trackTitle || '').trim() || '未入力'}`,
+      ...(state.mood && state.mood.trim() ? [`・音楽の雰囲気：${state.mood.trim()}`] : []),
+      ...(state.memo && state.memo.trim() ? [`・ひとことメモ・合いそうなお酒：${state.memo.trim()}`] : []),
+      '',
+      '【文章の構成】',
+      '1. 「こんばんは。」＋今夜のBGM（アーティスト名・曲名）の紹介',
+      '2. 音楽の雰囲気や合いそうなお酒のひとこと（メモの内容を自然に盛り込む）',
+      '3. 「心地よいジャズとお酒で、ゆったりとした夜をお過ごしください。」＋最後に指定のハッシュタグ5個',
       '',
       'そのままInstagramにコピーして使える文章だけを出力してください。'
     ].join('\n');

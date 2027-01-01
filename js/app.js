@@ -14,7 +14,7 @@ import {
   loadInstallGuideDismissed,
   saveInstallGuideDismissed,
   DEFAULT_SETTINGS
-} from './store.js?v=v8';
+} from './store.js?v=v9';
 import {
   ENGLISH_MONTHS,
   getJapaneseHolidaysForYear,
@@ -24,8 +24,8 @@ import {
   formatMonthDayJP,
   getNextMonthYearMonth,
   getTodayDateKey
-} from './holidays.js?v=v8';
-import { SEASONAL_META } from './backgrounds.js?v=v8';
+} from './holidays.js?v=v9';
+import { SEASONAL_META } from './backgrounds.js?v=v9';
 import {
   generateCaptionTypeA,
   generateCaptionTypeB,
@@ -33,12 +33,12 @@ import {
   generateCaptionTypeD,
   generateCaptionTypeE,
   generateGeminiPrompt
-} from './captions.js?v=v8';
-import { renderCalendarCanvas } from './canvas-a.js?v=v8';
-import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js?v=v8';
-import { renderNoticeCanvas } from './canvas-c.js?v=v8';
-import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js?v=v8';
-import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js?v=v8';
+} from './captions.js?v=v9';
+import { renderCalendarCanvas } from './canvas-a.js?v=v9';
+import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js?v=v9';
+import { renderNoticeCanvas } from './canvas-c.js?v=v9';
+import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js?v=v9';
+import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js?v=v9';
 
 // ==================== App State ====================
 

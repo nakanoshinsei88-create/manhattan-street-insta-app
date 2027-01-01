@@ -1,7 +1,7 @@
 // Auto-generated Instagram captions (Method 1) and Gemini prompts (Method 2)
 
-import { SEASONAL_META } from './backgrounds.js?v=v8';
-import { formatMonthDayJP, formatDateRangeJP, parseDateKey } from './holidays.js?v=v8';
+import { SEASONAL_META } from './backgrounds.js?v=v9';
+import { formatMonthDayJP, formatDateRangeJP, parseDateKey } from './holidays.js?v=v9';
 
 function getHashtagsForEvent(eventName) {
   const name = (eventName || '').trim();
@@ -275,6 +275,39 @@ export function generateCaptionTypeE(state, settings) {
   return lines.join('\n');
 }
 
+const GEMINI_VOLUME_GUIDES = {
+  A: {
+    targetChars: '200文字前後',
+    expansionGuide: '季節の移ろいやお客さまの体調への気遣いを添え、各イベントや特別な日のちょっとした楽しみ方、カウンターでゆったり過ごせる雰囲気を丁寧に書いてください。'
+  },
+  B: {
+    targetChars: '250〜300文字前後',
+    expansionGuide: '当日の温かい雰囲気や笑顔あふれる様子、お酒や会話の心地よさ、次回への期待感などが情景として浮かぶように表現してください。'
+  },
+  C: {
+    targetChars: '200文字前後',
+    expansionGuide: '日頃のご愛顧への感謝、対象日程の分かりやすい案内、ご不便をおかけする丁寧なお詫びと、再開後に再びお迎えするのを楽しみにお待ちしている気持ちを丁寧に綴ってください。'
+  },
+  D: {
+    targetChars: '270文字前後',
+    expansionGuide: '酒蔵・銘柄の背景や香り・味わいのイメージ、おすすめの飲み方、カウンターでゆっくり楽しむ情景を豊かに描写してください。'
+  },
+  E: {
+    targetChars: '250〜300文字前後',
+    expansionGuide: '店内に響く音楽の心地よさや演奏の余韻、お酒との相性、バーで過ごす穏やかなひとときの情景が浮かぶように表現してください。'
+  }
+};
+
+function buildVolumeRuleLines(type) {
+  const guide = GEMINI_VOLUME_GUIDES[type] || GEMINI_VOLUME_GUIDES.C;
+  return [
+    '【文字数ルール（重要）】',
+    `・ハッシュタグを除いた本文の目安：${guide.targetChars}`,
+    '・本文は必ず指定の目安（200〜300文字程度）に収まるボリュームで書いてください。数行だけの簡素な文章にせず、常連のお客様に語りかけるような温かい接客トーンで丁寧に膨らませてください。',
+    `・膨らませ方のポイント：${guide.expansionGuide}`
+  ];
+}
+
 export function generateGeminiPrompt(type, state, settings) {
   const commonRules = [
     `あなたは鹿児島・天文館の落ち着いたバー「${settings.storeNameJp}（${settings.storeNameEn}）」のスタッフに代わって、Instagram投稿用の文章を作成するアシスタントです。`,
@@ -302,7 +335,7 @@ export function generateGeminiPrompt(type, state, settings) {
       ? [
           '1. 「12月の営業日カレンダーです。」＋今年一年のご愛顧への丁寧な年末のご挨拶',
           '2. 12月のイベントや特別な予定をわかりやすく箇条書きで紹介',
-          '3. 年末年始の休業日程（未設定の場合は「決まり次第ご案内」＋新年のご挨拶）を記載した少し長めの丁寧な案内',
+          '3. 年末年始の休業日程（未設定の場合は「決まり次第ご案内」＋新年のご挨拶）を記載した丁寧な案内',
           '4. 営業時間・定休日の案内と「皆さまのお越しを心よりお待ちしております。」で温かく結ぶ'
         ]
       : [
@@ -315,6 +348,8 @@ export function generateGeminiPrompt(type, state, settings) {
       ...commonRules,
       '・季節の絵文字は冒頭付近に1個だけ使う',
       '・ハッシュタグ（#）は一切つけない',
+      '',
+      ...buildVolumeRuleLines('A'),
       '',
       '【作成してほしい投稿：月間営業カレンダー】',
       `・対象月：${state.year}年${month}月`,
@@ -336,6 +371,8 @@ export function generateGeminiPrompt(type, state, settings) {
       ...commonRules,
       '・季節の絵文字は冒頭付近に1個だけ使う',
       `・ハッシュタグは末尾に次の5個だけをつける：${hashtags}`,
+      '',
+      ...buildVolumeRuleLines('B'),
       '',
       '【作成してほしい投稿：イベント報告】',
       `・開催日：${state.eventDate ? formatMonthDayJP(state.eventDate) : '未指定'}`,
@@ -362,9 +399,12 @@ export function generateGeminiPrompt(type, state, settings) {
       '・季節やテーマに合う絵文字は冒頭付近に1個だけ使う',
       `・ハッシュタグは末尾に次の5個だけをつける：${hashtags}`,
       '',
+      ...buildVolumeRuleLines('D'),
+      '',
       '【作成してほしい投稿：お酒の銘柄紹介】',
       `・お酒の種類：${category}`,
       `・銘柄名：${drinkName}`,
+      ...(state.breweryName && state.breweryName.trim() ? [`・酒蔵／造り手：${state.breweryName.trim()}`] : []),
       ...(state.shortNote && state.shortNote.trim() ? [`・画像に入れた一言：${state.shortNote.trim()}`] : []),
       ...(state.memo && state.memo.trim() ? [`・味わいやおすすめポイントのメモ：${state.memo.trim()}`] : []),
       '',
@@ -383,6 +423,8 @@ export function generateGeminiPrompt(type, state, settings) {
       ...commonRules,
       '・音楽や夜に合う絵文字は冒頭付近に1個だけ使う',
       `・ハッシュタグは末尾に次の5個だけをつける：${hashtags}`,
+      '',
+      ...buildVolumeRuleLines('E'),
       '',
       '【作成してほしい投稿：ジャズ・音楽紹介】',
       `・アーティスト名：${(state.artistName || '').trim() || '未入力'}`,
@@ -405,6 +447,8 @@ export function generateGeminiPrompt(type, state, settings) {
     ...commonRules,
     '・絵文字は一切使わない（丁寧で落ち着いたお知らせにする）',
     '・ハッシュタグ（#）は一切つけない',
+    '',
+    ...buildVolumeRuleLines('C'),
     '',
     '【作成してほしい投稿：お知らせ・臨時休業】',
     `・種類：${state.noticeKind || 'お知らせ'}`,

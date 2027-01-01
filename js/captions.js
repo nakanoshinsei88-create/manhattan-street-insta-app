@@ -1,7 +1,7 @@
 // Auto-generated Instagram captions (Method 1) and Gemini prompts (Method 2)
 
-import { SEASONAL_META } from './backgrounds.js?v=v9';
-import { formatMonthDayJP, formatDateRangeJP, parseDateKey } from './holidays.js?v=v9';
+import { SEASONAL_META } from './backgrounds.js?v=v10';
+import { formatMonthDayJP, formatDateRangeJP, parseDateKey } from './holidays.js?v=v10';
 
 function getHashtagsForEvent(eventName) {
   const name = (eventName || '').trim();
@@ -210,6 +210,7 @@ export function generateCaptionTypeD(state, settings) {
   const meta = SEASONAL_META[month] || SEASONAL_META[1];
   const category = (state.drinkCategory || 'ウイスキー').trim();
   const drinkName = (state.drinkName || 'おすすめの一杯').trim();
+  const breweryName = (state.breweryName || '').trim();
   const shortNote = (state.shortNote || '').trim();
   const memo = (state.memo || '').trim();
 
@@ -218,7 +219,11 @@ export function generateCaptionTypeD(state, settings) {
   lines.push('');
   lines.push(meta.eventSeasonGreeting);
   lines.push('');
-  lines.push(`今夜のおすすめは、${category}の「${drinkName}」です。`);
+  if (breweryName) {
+    lines.push(`今夜のおすすめは、${breweryName}の${category}「${drinkName}」です。`);
+  } else {
+    lines.push(`今夜のおすすめは、${category}の「${drinkName}」です。`);
+  }
 
   if (shortNote) {
     lines.push(`${shortNote}をお楽しみいただけます。`);
@@ -403,8 +408,8 @@ export function generateGeminiPrompt(type, state, settings) {
       '',
       '【作成してほしい投稿：お酒の銘柄紹介】',
       `・お酒の種類：${category}`,
+      ...(state.breweryName && state.breweryName.trim() ? [`・酒造名（酒蔵・蒸留所など）：${state.breweryName.trim()}`] : []),
       `・銘柄名：${drinkName}`,
-      ...(state.breweryName && state.breweryName.trim() ? [`・酒蔵／造り手：${state.breweryName.trim()}`] : []),
       ...(state.shortNote && state.shortNote.trim() ? [`・画像に入れた一言：${state.shortNote.trim()}`] : []),
       ...(state.memo && state.memo.trim() ? [`・味わいやおすすめポイントのメモ：${state.memo.trim()}`] : []),
       '',

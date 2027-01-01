@@ -1,5 +1,5 @@
 // Type D: Drink Introduction Photo Canvas Renderer (1080 x 1350 JPEG)
-// Elevated bar menu card / bottle label aesthetic for Manhattan Street
+// Prominent warm orange mat frame + maximized tall bottle photo + compact translucent overlay
 
 import {
   FONT_STACKS,
@@ -8,7 +8,7 @@ import {
   drawRoundedRect,
   drawImageCover,
   drawPhotoFallbackPlaceholder
-} from './canvas-utils.js?v=v9';
+} from './canvas-utils.js?v=v10';
 
 export const TYPE_D_WIDTH = 1080;
 export const TYPE_D_HEIGHT = 1350;
@@ -30,9 +30,9 @@ function getCategoryTag(drinkCategory) {
 }
 
 /**
- * Resolve brewery/maker name and main drink name without requiring extra input fields.
- * Supports explicit state.breweryName (or makerName/distilleryName), slash/newline splits
- * (e.g. "旭酒造／獺祭"), or space-separated brewery prefixes (e.g. "西酒造 天使の誘惑").
+ * Resolve brewery/maker name and main drink name.
+ * Uses explicit state.breweryName when entered; also gracefully splits slash/space brewery prefixes
+ * if typed together in drinkName.
  */
 export function resolveDrinkTitleParts(state = {}) {
   const explicitBrewery = String(
@@ -51,7 +51,6 @@ export function resolveDrinkTitleParts(state = {}) {
     return { breweryName: '', drinkName: 'おすすめの一杯' };
   }
 
-  // Explicit delimiter: newline, slash, or pipe ("〇〇酒造／銘柄名" or "〇〇酒造 / 銘柄名")
   const delimMatch = rawDrink.match(/^([^\n/／|｜]+?)\s*[\n/／|｜]\s*(.+)$/);
   if (delimMatch) {
     const first = delimMatch[1].trim();
@@ -61,7 +60,6 @@ export function resolveDrinkTitleParts(state = {}) {
     }
   }
 
-  // Whitespace-separated brewery/distillery prefix ("〇〇酒造 銘柄名")
   const spaceMatch = rawDrink.match(/^(\S+)[\s\u3000]+(.+)$/);
   if (spaceMatch) {
     const first = spaceMatch[1].trim();
@@ -110,7 +108,7 @@ function wrapTrackedLines(ctx, text, maxWidth, tracking = 0) {
       continue;
     }
 
-    // If spaces exist, try a balanced 2-line split at the cleanest space boundary first
+    // Prefer a balanced 2-line split at whitespace when available
     const spaceIndices = [];
     for (let i = 0; i < trimmed.length; i++) {
       if (trimmed[i] === ' ' || trimmed[i] === '\u3000') spaceIndices.push(i);
@@ -138,7 +136,6 @@ function wrapTrackedLines(ctx, text, maxWidth, tracking = 0) {
       }
     }
 
-    // Fallback: character-level wrapping
     let current = '';
     for (const ch of Array.from(trimmed)) {
       const test = current + ch;
@@ -175,67 +172,58 @@ function fitTrackedTextToBox(ctx, text, maxWidth, maxLines, startSize, minSize, 
   return { fontSize: minSize, lines, tracking };
 }
 
-function drawWarmOrangeBackdrop(ctx, width, height) {
+function drawWarmOrangeFrame(ctx, width, height) {
   const grad = ctx.createLinearGradient(0, 0, width, height);
-  grad.addColorStop(0, '#E48430');
-  grad.addColorStop(0.45, '#CF671C');
-  grad.addColorStop(1, '#AE4A11');
+  grad.addColorStop(0, '#EE8F38');
+  grad.addColorStop(0.45, '#DC6F1E');
+  grad.addColorStop(1, '#BC5012');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
 
-  // Warm ambient glow across lower card area for refined depth
-  const glow = ctx.createRadialGradient(width / 2, height * 0.84, 60, width / 2, height * 0.84, width * 0.72);
-  glow.addColorStop(0, 'rgba(255, 206, 140, 0.20)');
-  glow.addColorStop(1, 'rgba(92, 32, 6, 0.16)');
-  ctx.fillStyle = glow;
+  // Subtle warm top-left sheen and soft edge depth so the wide orange mat feels rich
+  const sheen = ctx.createRadialGradient(width * 0.25, height * 0.14, 40, width * 0.35, height * 0.2, width * 0.8);
+  sheen.addColorStop(0, 'rgba(255, 224, 174, 0.18)');
+  sheen.addColorStop(1, 'rgba(255, 224, 174, 0)');
+  ctx.fillStyle = sheen;
   ctx.fillRect(0, 0, width, height);
+
+  // Delicate outer hairline inset inside the wide orange frame
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 244, 226, 0.28)';
+  ctx.lineWidth = 1.5;
+  drawRoundedRect(ctx, 16, 16, width - 32, height - 32, 34);
+  ctx.stroke();
+  ctx.restore();
 }
 
-function drawCornerOrnaments(ctx, x, y, w, h, color) {
-  const arm = 16;
-  const dotOffset = 6;
-  const dotR = 2.2;
-
+function drawOverlayCornerDots(ctx, x, y, w, h, color) {
   ctx.save();
-  ctx.strokeStyle = color;
   ctx.fillStyle = color;
-  ctx.lineWidth = 1.6;
-  ctx.lineCap = 'round';
-
-  const corners = [
-    { cx: x, cy: y, sx: 1, sy: 1 },
-    { cx: x + w, cy: y, sx: -1, sy: 1 },
-    { cx: x, cy: y + h, sx: 1, sy: -1 },
-    { cx: x + w, cy: y + h, sx: -1, sy: -1 }
+  const r = 2.4;
+  const pts = [
+    [x, y],
+    [x + w, y],
+    [x, y + h],
+    [x + w, y + h]
   ];
-
-  for (const { cx, cy, sx, sy } of corners) {
-    // Delicate inner L-bracket accent
+  for (const [px, py] of pts) {
     ctx.beginPath();
-    ctx.moveTo(cx, cy + sy * arm);
-    ctx.lineTo(cx, cy);
-    ctx.lineTo(cx + sx * arm, cy);
-    ctx.stroke();
-
-    // Small refined corner dot
-    ctx.beginPath();
-    ctx.arc(cx + sx * dotOffset, cy + sy * dotOffset, dotR, 0, Math.PI * 2);
+    ctx.arc(px, py, r, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
 }
 
-function drawOrnamentalDivider(ctx, centerX, y, lineHalfW, color) {
+function drawCompactDiamondDivider(ctx, centerX, y, lineHalfW, color) {
   ctx.save();
-  const diamondR = 5.5;
-  const gap = 16;
+  const diamondR = 4.2;
+  const gap = 13;
 
-  // Left & right tapered hairlines
   const leftGrad = ctx.createLinearGradient(centerX - lineHalfW, y, centerX - gap, y);
-  leftGrad.addColorStop(0, 'rgba(196, 138, 58, 0.18)');
+  leftGrad.addColorStop(0, 'rgba(232, 188, 114, 0.08)');
   leftGrad.addColorStop(1, color);
   ctx.strokeStyle = leftGrad;
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1.3;
   ctx.beginPath();
   ctx.moveTo(centerX - lineHalfW, y);
   ctx.lineTo(centerX - gap, y);
@@ -243,14 +231,13 @@ function drawOrnamentalDivider(ctx, centerX, y, lineHalfW, color) {
 
   const rightGrad = ctx.createLinearGradient(centerX + gap, y, centerX + lineHalfW, y);
   rightGrad.addColorStop(0, color);
-  rightGrad.addColorStop(1, 'rgba(196, 138, 58, 0.18)');
+  rightGrad.addColorStop(1, 'rgba(232, 188, 114, 0.08)');
   ctx.strokeStyle = rightGrad;
   ctx.beginPath();
   ctx.moveTo(centerX + gap, y);
   ctx.lineTo(centerX + lineHalfW, y);
   ctx.stroke();
 
-  // Center diamond (◆)
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.moveTo(centerX, y - diamondR);
@@ -297,232 +284,218 @@ export async function renderDrinkPhotoCanvas(canvas, photoItem, state = {}, show
     return;
   }
 
-  // 1. Measure label card typography first so photo window and card balance dynamically
-  const borderW = 28;
-  const innerW = TYPE_D_WIDTH - borderW * 2;
-  const cardMarginX = borderW + 26; // 54
-  const cardW = TYPE_D_WIDTH - cardMarginX * 2; // 972
-  const innerFramePad = 18;
-  const maxTextW = cardW - (innerFramePad + 46) * 2; // 844
+  // 1. Prominent warm orange mat frame surrounding a maximized rounded tall photo area
+  const frameSide = 50;
+  const frameTop = 52;
+  const frameBottom = 70;
+  const photoX = frameSide;
+  const photoY = frameTop;
+  const photoW = TYPE_D_WIDTH - frameSide * 2; // 980
+  const photoH = TYPE_D_HEIGHT - frameTop - frameBottom; // 1228 (full tall bottle ratio!)
+  const photoRadius = 26;
 
-  const { breweryName, drinkName } = resolveDrinkTitleParts(state);
-  const shortNote = String(state.shortNote || '').trim();
-  const categoryTag = getCategoryTag(state.drinkCategory);
-  const storeSignature = String((settings && settings.storeNameEn) || 'Manhattan Street').trim() || 'Manhattan Street';
+  drawWarmOrangeFrame(ctx, TYPE_D_WIDTH, TYPE_D_HEIGHT);
 
+  // Soft elevation shadow behind the rounded photo window
   ctx.save();
-
-  // Measure Brewery Name (optional)
-  let breweryFit = null;
-  if (breweryName) {
-    breweryFit = fitTrackedTextToBox(
-      ctx,
-      breweryName,
-      maxTextW - 150, // keep room for flanking decorative lines
-      1,
-      26,
-      19,
-      `600 {size}px ${FONT_STACKS.mincho}`,
-      0.08
-    );
-  }
-
-  // Measure Drink Name (Hero: bold Shippori Mincho, generous tracking, 1-2 lines)
-  const heroStartSize = (!breweryFit && !shortNote) ? 66 : 60;
-  const nameFit = fitTrackedTextToBox(
-    ctx,
-    drinkName,
-    maxTextW,
-    2,
-    heroStartSize,
-    30,
-    `700 {size}px ${FONT_STACKS.mincho}`,
-    0.07
-  );
-
-  // Measure Short Note (optional)
-  let noteFit = null;
-  if (shortNote) {
-    noteFit = fitTrackedTextToBox(
-      ctx,
-      shortNote,
-      maxTextW - 36,
-      2,
-      28,
-      20,
-      `500 {size}px ${FONT_STACKS.mincho}`,
-      0.05
-    );
-  }
-
+  ctx.shadowColor = 'rgba(72, 24, 4, 0.30)';
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 8;
+  ctx.fillStyle = '#1E1510';
+  drawRoundedRect(ctx, photoX, photoY, photoW, photoH, photoRadius);
+  ctx.fill();
   ctx.restore();
 
-  // Compute vertical rhythm inside the cream menu card
-  const breweryH = breweryFit ? breweryFit.fontSize * 1.2 : 0;
-  const gapBreweryToName = breweryFit ? 20 : 0;
-  const nameLineH = nameFit.fontSize * 1.28;
-  const nameBlockH = nameFit.lines.length * nameLineH;
-  const dividerBlockH = noteFit ? 44 : 0; // top gap + ◆ rule + bottom gap
-  const noteLineH = noteFit ? noteFit.fontSize * 1.42 : 0;
-  const noteBlockH = noteFit ? noteFit.lines.length * noteLineH : 0;
-
-  const contentH = breweryH + gapBreweryToName + nameBlockH + dividerBlockH + noteBlockH;
-
-  // Reserved bands inside card: top pill clearance (56px) and bottom signature clearance (52px)
-  const cardTopSafe = 58;
-  const cardBottomSafe = 52;
-  const extraBreathing = noteFit ? 44 : (breweryFit ? 54 : 62);
-  const minCardH = noteFit ? 316 : (breweryFit ? 280 : 254);
-  const maxCardH = 420;
-  const cardH = Math.min(maxCardH, Math.max(minCardH, cardTopSafe + cardBottomSafe + contentH + extraBreathing));
-
-  const cardBottomMargin = borderW + 24; // 52
-  const cardY = TYPE_D_HEIGHT - cardBottomMargin - cardH;
-  const cardX = cardMarginX;
-  const cardRadius = 24;
-
-  // Photo window sits cleanly above the warm orange lower mat (leaving warm orange visible around card)
-  const photoTopY = borderW;
-  const photoBottomY = cardY - 18;
-  const photoH = Math.max(760, photoBottomY - photoTopY);
-
-  // 2. Warm orange outer background & lower card backing
-  drawWarmOrangeBackdrop(ctx, TYPE_D_WIDTH, TYPE_D_HEIGHT);
-
-  // 3. Bottle / glass photo clipped cleanly inside upper frame (no heavy filters)
+  // 2. Draw full tall photo clipped inside rounded photo area (no color filters on bottle)
   ctx.save();
-  drawRoundedRect(ctx, borderW, photoTopY, innerW, photoH, 10);
+  drawRoundedRect(ctx, photoX, photoY, photoW, photoH, photoRadius);
   ctx.clip();
+
   if (photoItem && photoItem.dataUrl) {
     try {
       const img = await loadImage(photoItem.dataUrl);
       drawImageCover(
         ctx,
         img,
-        borderW,
-        photoTopY,
-        innerW,
+        photoX,
+        photoY,
+        photoW,
         photoH,
         photoItem.offsetX || 0,
         photoItem.offsetY || 0,
         photoItem.zoom || 1
       );
     } catch {
-      drawPhotoFallbackPlaceholder(ctx, borderW, photoTopY, innerW, photoH, '写真を表示できませんでした');
+      drawPhotoFallbackPlaceholder(ctx, photoX, photoY, photoW, photoH, '写真を表示できませんでした');
     }
   } else {
-    drawPhotoFallbackPlaceholder(ctx, borderW, photoTopY, innerW, photoH, '写真がえらばれていません');
+    drawPhotoFallbackPlaceholder(ctx, photoX, photoY, photoW, photoH, '写真がえらばれていません');
   }
-  ctx.restore();
 
-  // Delicate warm-cream hairline border around the photo window
+  // 3. Measure compact overlay typography
+  const { breweryName, drinkName } = resolveDrinkTitleParts(state);
+  const shortNote = String(state.shortNote || '').trim();
+  const categoryTag = getCategoryTag(state.drinkCategory);
+  const storeSignature = String((settings && settings.storeNameEn) || 'Manhattan Street').trim() || 'Manhattan Street';
+
+  const cardInsetX = 24;
+  const cardInsetBottom = 24;
+  const cardW = photoW - cardInsetX * 2; // 932
+  const maxTextW = cardW - 96; // 836
+
+  let breweryFit = null;
+  if (breweryName) {
+    breweryFit = fitTrackedTextToBox(
+      ctx,
+      breweryName,
+      maxTextW - 140,
+      1,
+      23,
+      17,
+      `600 {size}px ${FONT_STACKS.mincho}`,
+      0.08
+    );
+  }
+
+  const heroStartSize = (!breweryFit && !shortNote) ? 58 : 52;
+  const nameFit = fitTrackedTextToBox(
+    ctx,
+    drinkName,
+    maxTextW,
+    2,
+    heroStartSize,
+    28,
+    `700 {size}px ${FONT_STACKS.mincho}`,
+    0.065
+  );
+
+  // Short note stays compact on 1 crisp line so bottle middle/top stays unobstructed
+  let noteFit = null;
+  if (shortNote) {
+    noteFit = fitTrackedTextToBox(
+      ctx,
+      shortNote,
+      maxTextW - 24,
+      1,
+      24,
+      17,
+      `500 {size}px ${FONT_STACKS.mincho}`,
+      0.05
+    );
+  }
+
+  const breweryH = breweryFit ? breweryFit.fontSize * 1.18 : 0;
+  const gapBreweryToName = breweryFit ? 13 : 0;
+  const nameLineH = nameFit.fontSize * 1.24;
+  const nameBlockH = nameFit.lines.length * nameLineH;
+  const dividerBlockH = noteFit ? 28 : 0;
+  const noteBlockH = noteFit ? noteFit.fontSize * 1.3 : 0;
+
+  const contentH = breweryH + gapBreweryToName + nameBlockH + dividerBlockH + noteBlockH;
+
+  const padTop = 34; // clears top overlapping category pill cleanly
+  const padBottom = 24;
+  const cardH = Math.min(274, Math.max(126, padTop + contentH + padBottom));
+  const cardX = photoX + cardInsetX;
+  const cardY = photoY + photoH - cardInsetBottom - cardH;
+  const cardRadius = 18;
+
+  // 4. Natural soft dark-brown bottom gradient scrim inside photo to ensure text legibility
+  const scrimH = cardH + 170;
+  const scrimTopY = photoY + photoH - scrimH;
+  const scrimGrad = ctx.createLinearGradient(0, scrimTopY, 0, photoY + photoH);
+  scrimGrad.addColorStop(0, 'rgba(20, 10, 5, 0)');
+  scrimGrad.addColorStop(0.42, 'rgba(20, 10, 5, 0.26)');
+  scrimGrad.addColorStop(0.75, 'rgba(18, 9, 4, 0.56)');
+  scrimGrad.addColorStop(1, 'rgba(15, 7, 3, 0.78)');
+  ctx.fillStyle = scrimGrad;
+  ctx.fillRect(photoX, scrimTopY, photoW, scrimH);
+
+  // 5. Compact translucent warm-espresso frosted label band overlaid on bottom of photo
   ctx.save();
-  ctx.strokeStyle = 'rgba(255, 246, 232, 0.80)';
-  ctx.lineWidth = 2.5;
-  drawRoundedRect(ctx, borderW + 1, photoTopY + 1, innerW - 2, photoH - 2, 10);
-  ctx.stroke();
-  ctx.restore();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.36)';
+  ctx.shadowBlur = 22;
+  ctx.shadowOffsetY = 6;
 
-  // 4. Elevated Off-White / Pale Cream Menu Card with soft shadow on warm orange backdrop
-  ctx.save();
-  ctx.shadowColor = 'rgba(78, 28, 4, 0.30)';
-  ctx.shadowBlur = 28;
-  ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = 10;
-
-  const cardGrad = ctx.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
-  cardGrad.addColorStop(0, '#FFFDF9');
-  cardGrad.addColorStop(0.55, '#FDF7EC');
-  cardGrad.addColorStop(1, '#F8ECDA');
-  ctx.fillStyle = cardGrad;
+  const bandGrad = ctx.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
+  bandGrad.addColorStop(0, 'rgba(32, 18, 10, 0.70)');
+  bandGrad.addColorStop(1, 'rgba(20, 11, 6, 0.82)');
+  ctx.fillStyle = bandGrad;
   drawRoundedRect(ctx, cardX, cardY, cardW, cardH, cardRadius);
   ctx.fill();
 
-  // Subtle card edge rim
+  // Subtle warm frosted highlight rim on top edge
   ctx.shadowColor = 'transparent';
-  ctx.strokeStyle = 'rgba(184, 114, 48, 0.38)';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(236, 192, 118, 0.68)';
+  ctx.lineWidth = 1.6;
   drawRoundedRect(ctx, cardX, cardY, cardW, cardH, cardRadius);
   ctx.stroke();
 
-  // Double inner frame (orange-gold luxury menu border)
-  const frame1X = cardX + 12;
-  const frame1Y = cardY + 12;
-  const frame1W = cardW - 24;
-  const frame1H = cardH - 24;
-  ctx.strokeStyle = 'rgba(198, 128, 48, 0.72)';
-  ctx.lineWidth = 1.8;
-  drawRoundedRect(ctx, frame1X, frame1Y, frame1W, frame1H, cardRadius - 8);
+  // Inner fine gold hairline + subtle corner dots
+  ctx.strokeStyle = 'rgba(236, 192, 118, 0.26)';
+  ctx.lineWidth = 1;
+  drawRoundedRect(ctx, cardX + 7, cardY + 7, cardW - 14, cardH - 14, cardRadius - 5);
   ctx.stroke();
-
-  const frame2X = cardX + 19;
-  const frame2Y = cardY + 19;
-  const frame2W = cardW - 38;
-  const frame2H = cardH - 38;
-  ctx.strokeStyle = 'rgba(198, 128, 48, 0.42)';
-  ctx.lineWidth = 1.1;
-  drawRoundedRect(ctx, frame2X, frame2Y, frame2W, frame2H, cardRadius - 12);
-  ctx.stroke();
-
-  // Four subtle corner accents inside the double frame
-  drawCornerOrnaments(ctx, frame2X + 10, frame2Y + 10, frame2W - 20, frame2H - 20, 'rgba(192, 124, 46, 0.75)');
+  drawOverlayCornerDots(ctx, cardX + 16, cardY + 16, cardW - 32, cardH - 32, 'rgba(236, 192, 118, 0.62)');
   ctx.restore();
 
-  // 5. Category Pill Tag overlapping top boundary of the card (Serif uppercase on rich espresso-brown)
+  // 6. Small refined category tag pill straddling the top edge of the overlay band
   ctx.save();
-  const pillFontSize = 21;
-  const pillTracking = 4.2;
+  const pillFontSize = 17;
+  const pillTracking = 3.6;
   ctx.font = `700 ${pillFontSize}px ${FONT_STACKS.serif}`;
   const pillTextW = measureTrackedText(ctx, categoryTag, pillTracking);
-  const pillPadX = 34;
-  const pillW = Math.max(180, pillTextW + pillPadX * 2);
-  const pillH = 46;
+  const pillW = Math.max(146, pillTextW + 52);
+  const pillH = 36;
   const pillX = TYPE_D_WIDTH / 2 - pillW / 2;
-  const pillY = cardY - pillH / 2 + 2;
+  const pillY = cardY - pillH / 2 + 1;
 
-  ctx.shadowColor = 'rgba(42, 18, 6, 0.32)';
-  ctx.shadowBlur = 14;
-  ctx.shadowOffsetY = 4;
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 3;
 
   const pillGrad = ctx.createLinearGradient(pillX, pillY, pillX, pillY + pillH);
-  pillGrad.addColorStop(0, '#4B2816');
-  pillGrad.addColorStop(1, '#2D170C');
+  pillGrad.addColorStop(0, '#D96D1E');
+  pillGrad.addColorStop(1, '#AE4910');
   ctx.fillStyle = pillGrad;
   drawRoundedRect(ctx, pillX, pillY, pillW, pillH, pillH / 2);
   ctx.fill();
 
   ctx.shadowColor = 'transparent';
-  ctx.strokeStyle = '#DFAC5E';
-  ctx.lineWidth = 1.8;
-  drawRoundedRect(ctx, pillX + 1, pillY + 1, pillW - 2, pillH - 2, (pillH - 2) / 2);
+  ctx.strokeStyle = 'rgba(255, 232, 186, 0.82)';
+  ctx.lineWidth = 1.5;
+  drawRoundedRect(ctx, pillX + 0.75, pillY + 0.75, pillW - 1.5, pillH - 1.5, (pillH - 1.5) / 2);
   ctx.stroke();
 
-  ctx.fillStyle = '#FFF8EC';
+  ctx.fillStyle = '#FFFBF2';
   ctx.textBaseline = 'middle';
-  drawTrackedCenteredText(ctx, categoryTag, TYPE_D_WIDTH / 2, pillY + pillH / 2 + 1, pillTracking);
+  drawTrackedCenteredText(ctx, categoryTag, TYPE_D_WIDTH / 2, pillY + pillH / 2 + 0.5, pillTracking);
   ctx.restore();
 
-  // 6. Vertically Centered Content Block (Brewery -> Drink Name -> Divider -> Short Note)
-  const availTop = cardY + cardTopSafe;
-  const availBottom = cardY + cardH - cardBottomSafe;
+  // 7. Vertically centered typography inside the compact translucent band
+  const availTop = cardY + padTop;
+  const availBottom = cardY + cardH - padBottom;
   let cursorY = availTop + Math.max(0, (availBottom - availTop - contentH) / 2);
 
   ctx.save();
   ctx.textBaseline = 'top';
 
-  // 6a. Brewery Name with symmetrical decorative horizontal lines: ── 〇〇酒造 ──
+  // 7a. Brewery name with delicate flanking lines: ── 〇〇酒造 ──
   if (breweryFit) {
     const bText = breweryFit.lines[0] || breweryName;
     ctx.font = `600 ${breweryFit.fontSize}px ${FONT_STACKS.mincho}`;
-    ctx.fillStyle = '#6B4934';
+    ctx.fillStyle = '#F2D3A4';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+    ctx.shadowBlur = 6;
     const textW = drawTrackedCenteredText(ctx, bText, TYPE_D_WIDTH / 2, cursorY, breweryFit.tracking);
 
+    ctx.shadowColor = 'transparent';
     const lineY = cursorY + breweryFit.fontSize * 0.56;
-    const lineGap = 18;
-    const lineLen = Math.min(64, Math.max(28, (maxTextW - textW) / 2 - lineGap - 8));
-    if (lineLen >= 18) {
-      ctx.strokeStyle = 'rgba(186, 124, 56, 0.78)';
-      ctx.lineWidth = 1.5;
+    const lineGap = 16;
+    const lineLen = Math.min(58, Math.max(24, (maxTextW - textW) / 2 - lineGap - 8));
+    if (lineLen >= 16) {
+      ctx.strokeStyle = 'rgba(236, 192, 118, 0.72)';
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(TYPE_D_WIDTH / 2 - textW / 2 - lineGap - lineLen, lineY);
       ctx.lineTo(TYPE_D_WIDTH / 2 - textW / 2 - lineGap, lineY);
@@ -533,45 +506,67 @@ export async function renderDrinkPhotoCanvas(canvas, photoItem, state = {}, show
     cursorY += breweryH + gapBreweryToName;
   }
 
-  // 6b. Drink Name (Hero: bold Mincho, generous tracking, deep espresso ink)
+  // 7b. Hero drink name (Bold Mincho, crisp white with soft legibility shadow)
   ctx.font = `700 ${nameFit.fontSize}px ${FONT_STACKS.mincho}`;
-  ctx.fillStyle = '#231710';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.52)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 2;
   for (const ln of nameFit.lines) {
     drawTrackedCenteredText(ctx, ln, TYPE_D_WIDTH / 2, cursorY, nameFit.tracking);
     cursorY += nameLineH;
   }
 
-  // 6c. Ornamental Diamond Divider + Short Note
+  // 7c. Compact diamond divider + 1-line short note
   if (noteFit) {
+    ctx.shadowColor = 'transparent';
     const dividerY = cursorY + dividerBlockH / 2 - 2;
-    drawOrnamentalDivider(ctx, TYPE_D_WIDTH / 2, dividerY, 175, '#C48436');
+    drawCompactDiamondDivider(ctx, TYPE_D_WIDTH / 2, dividerY, 140, 'rgba(236, 192, 118, 0.80)');
     cursorY += dividerBlockH;
 
     ctx.font = `500 ${noteFit.fontSize}px ${FONT_STACKS.mincho}`;
-    ctx.fillStyle = '#6E3E1E';
-    for (const ln of noteFit.lines) {
-      drawTrackedCenteredText(ctx, ln, TYPE_D_WIDTH / 2, cursorY, noteFit.tracking);
-      cursorY += noteLineH;
-    }
+    ctx.fillStyle = '#F8E4C6';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+    ctx.shadowBlur = 6;
+    drawTrackedCenteredText(ctx, noteFit.lines[0] || shortNote, TYPE_D_WIDTH / 2, cursorY, noteFit.tracking);
   }
   ctx.restore();
 
-  // 7. Subtle Store Signature nestled cleanly at bottom center of the card
+  // Exit photo rounded clip
+  ctx.restore();
+
+  // 8. Crisp warm-cream inner border around the rounded photo window
   ctx.save();
-  const sigFontSize = 18;
-  const sigTracking = 3.2;
+  ctx.strokeStyle = 'rgba(255, 246, 232, 0.88)';
+  ctx.lineWidth = 3;
+  drawRoundedRect(ctx, photoX + 1.5, photoY + 1.5, photoW - 3, photoH - 3, photoRadius - 1);
+  ctx.stroke();
+  ctx.restore();
+
+  // 9. Refined subtle store signature centered cleanly in the bottom warm orange frame
+  ctx.save();
+  const sigY = photoY + photoH + frameBottom / 2;
+  const sigFontSize = 21;
+  const sigTracking = 4.2;
   ctx.font = `600 ${sigFontSize}px ${FONT_STACKS.serif}`;
-  const sigW = measureTrackedText(ctx, storeSignature, sigTracking);
-  const sigCenterY = frame1Y + frame1H - 1;
-  const sigClearW = sigW + 34;
-
-  // Mask a clean notch on the bottom inner double frame behind the signature
-  ctx.fillStyle = '#F9EFDF';
-  ctx.fillRect(TYPE_D_WIDTH / 2 - sigClearW / 2, frame2Y + frame2H - 8, sigClearW, 18);
-
-  ctx.fillStyle = '#8F623B';
+  ctx.fillStyle = 'rgba(255, 247, 234, 0.92)';
   ctx.textBaseline = 'middle';
-  drawTrackedCenteredText(ctx, storeSignature, TYPE_D_WIDTH / 2, sigCenterY - 2, sigTracking);
+  ctx.shadowColor = 'rgba(84, 30, 4, 0.35)';
+  ctx.shadowBlur = 6;
+  const sigW = drawTrackedCenteredText(ctx, storeSignature, TYPE_D_WIDTH / 2, sigY, sigTracking);
+
+  // Subtle flanking lines on the orange bottom frame
+  ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = 'rgba(255, 242, 218, 0.45)';
+  ctx.lineWidth = 1.2;
+  const sigLineGap = 18;
+  const sigLineLen = 44;
+  ctx.beginPath();
+  ctx.moveTo(TYPE_D_WIDTH / 2 - sigW / 2 - sigLineGap - sigLineLen, sigY);
+  ctx.lineTo(TYPE_D_WIDTH / 2 - sigW / 2 - sigLineGap, sigY);
+  ctx.moveTo(TYPE_D_WIDTH / 2 + sigW / 2 + sigLineGap, sigY);
+  ctx.lineTo(TYPE_D_WIDTH / 2 + sigW / 2 + sigLineGap + sigLineLen, sigY);
+  ctx.stroke();
   ctx.restore();
 }
 

@@ -14,7 +14,7 @@ import {
   loadInstallGuideDismissed,
   saveInstallGuideDismissed,
   DEFAULT_SETTINGS
-} from './store.js?v=v9';
+} from './store.js?v=v10';
 import {
   ENGLISH_MONTHS,
   getJapaneseHolidaysForYear,
@@ -24,8 +24,8 @@ import {
   formatMonthDayJP,
   getNextMonthYearMonth,
   getTodayDateKey
-} from './holidays.js?v=v9';
-import { SEASONAL_META } from './backgrounds.js?v=v9';
+} from './holidays.js?v=v10';
+import { SEASONAL_META } from './backgrounds.js?v=v10';
 import {
   generateCaptionTypeA,
   generateCaptionTypeB,
@@ -33,12 +33,12 @@ import {
   generateCaptionTypeD,
   generateCaptionTypeE,
   generateGeminiPrompt
-} from './captions.js?v=v9';
-import { renderCalendarCanvas } from './canvas-a.js?v=v9';
-import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js?v=v9';
-import { renderNoticeCanvas } from './canvas-c.js?v=v9';
-import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js?v=v9';
-import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js?v=v9';
+} from './captions.js?v=v10';
+import { renderCalendarCanvas } from './canvas-a.js?v=v10';
+import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js?v=v10';
+import { renderNoticeCanvas } from './canvas-c.js?v=v10';
+import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js?v=v10';
+import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js?v=v10';
 
 // ==================== App State ====================
 
@@ -111,6 +111,7 @@ function createInitialTypeD() {
     photo: null, // { dataUrl, offsetX, offsetY, zoom }
     drinkCategory: 'ウイスキー',
     drinkName: '',
+    breweryName: '',
     shortNote: '',
     memo: '',
     captionDraft: ''
@@ -1510,6 +1511,7 @@ function renderStepD2() {
   });
 
   $('d-drink-name').value = stateD.drinkName || '';
+  $('d-brewery-name').value = stateD.breweryName || '';
   $('d-short-note').value = stateD.shortNote || '';
 
   document.querySelectorAll('[data-d-note-preset]').forEach((btn) => {
@@ -2407,6 +2409,12 @@ function bindEvents() {
 
   $('d-drink-name').addEventListener('input', (e) => {
     stateD.drinkName = e.target.value;
+    stateD.captionDraft = '';
+    persistCurrentDraft();
+  });
+
+  $('d-brewery-name').addEventListener('input', (e) => {
+    stateD.breweryName = e.target.value;
     stateD.captionDraft = '';
     persistCurrentDraft();
   });

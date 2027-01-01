@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Great+Vibes&family=Noto+Sans+JP:wght@400;500;700&family=Playfair+Display:wght@600;700&family=Shippori+Mincho:wght@500;700&family=Yomogi&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/styles.css?v=v9">
+  <link rel="stylesheet" href="./css/styles.css?v=v10">
 </head>
 <body>
   <div class="app-shell">
@@ -563,7 +563,10 @@
             <div id="d-category-choices" class="chip-grid"></div>
 
             <label for="d-drink-name" class="field-label mt-md">お酒の銘柄名</label>
-            <input type="text" id="d-drink-name" class="text-input" placeholder="例：山崎、JIN7 など" maxlength="28">
+            <input type="text" id="d-drink-name" class="text-input" placeholder="例：山崎 12年、獺祭、JIN7 など" maxlength="28">
+
+            <label for="d-brewery-name" class="field-label mt-md">酒造名・蒸留所など（書かなくてもOK）</label>
+            <input type="text" id="d-brewery-name" class="text-input" placeholder="例：旭酒造、西酒造、サントリー など" maxlength="28">
           </div>
 
           <div class="card">
@@ -902,6 +905,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="./js/app.js?v=v9"></script>
+  <script type="module" src="./js/app.js?v=v10"></script>
 </body>
 </html>

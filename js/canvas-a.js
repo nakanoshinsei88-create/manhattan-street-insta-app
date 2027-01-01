@@ -1,22 +1,24 @@
 // Type A: Monthly Business Calendar Canvas Renderer (1080 x 1350 PNG)
 
-import { ENGLISH_MONTHS, getJapaneseHolidaysForYear, getDefaultClosedInfo, toDateKey } from './holidays.js?v=v12';
-import { SEASONAL_META, drawSeasonalBackground } from './backgrounds.js?v=v12';
+import { ENGLISH_MONTHS, getJapaneseHolidaysForYear, getDefaultClosedInfo, toDateKey } from './holidays.js?v=v13';
+import { SEASONAL_META, drawSeasonalBackground } from './backgrounds.js?v=v13';
 import {
   FONT_STACKS,
+  getSafeCanvasContext,
   ensureCanvasFonts,
   loadImage,
   hasImageTransparency,
   drawRoundedRect,
   drawImageCover,
   fitTextToBox
-} from './canvas-utils.js?v=v12';
-import { loadWomanIllustration } from './store.js?v=v12';
+} from './canvas-utils.js?v=v13';
+import { loadWomanIllustration } from './store.js?v=v13';
 
 export const TYPE_A_WIDTH = 1080;
 export const TYPE_A_HEIGHT = 1350;
 
 export async function renderCalendarCanvas(canvas, state, settings, womanIllustrationDataUrl) {
+  if (!canvas) return;
   const shouldShowCharacter = state.showWomanIllustration !== false;
   const resolvedCharacterSrc = womanIllustrationDataUrl !== undefined
     ? womanIllustrationDataUrl
@@ -34,9 +36,8 @@ export async function renderCalendarCanvas(canvas, state, settings, womanIllustr
       : Promise.resolve(null)
   ]);
 
-  canvas.width = TYPE_A_WIDTH;
-  canvas.height = TYPE_A_HEIGHT;
-  const ctx = canvas.getContext('2d');
+  const ctx = getSafeCanvasContext(canvas, TYPE_A_WIDTH, TYPE_A_HEIGHT);
+  if (!ctx) return;
 
   const year = Number(state.year) || new Date().getFullYear();
   const month = Number(state.month) || 1;

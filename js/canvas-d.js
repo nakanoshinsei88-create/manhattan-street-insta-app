@@ -3,12 +3,13 @@
 
 import {
   FONT_STACKS,
+  getSafeCanvasContext,
   ensureCanvasFonts,
   loadImage,
   drawRoundedRect,
   drawImageCover,
   drawPhotoFallbackPlaceholder
-} from './canvas-utils.js?v=v12';
+} from './canvas-utils.js?v=v13';
 
 export const TYPE_D_WIDTH = 1080;
 export const TYPE_D_HEIGHT = 1350;
@@ -250,11 +251,11 @@ function drawCompactDiamondDivider(ctx, centerX, y, lineHalfW, color) {
 }
 
 export async function renderDrinkPhotoCanvas(canvas, photoItem, state = {}, showOverlay = true, settings = null) {
+  if (!canvas) return;
   await ensureCanvasFonts();
 
-  canvas.width = TYPE_D_WIDTH;
-  canvas.height = TYPE_D_HEIGHT;
-  const ctx = canvas.getContext('2d');
+  const ctx = getSafeCanvasContext(canvas, TYPE_D_WIDTH, TYPE_D_HEIGHT);
+  if (!ctx) return;
 
   ctx.fillStyle = '#241B14';
   ctx.fillRect(0, 0, TYPE_D_WIDTH, TYPE_D_HEIGHT);

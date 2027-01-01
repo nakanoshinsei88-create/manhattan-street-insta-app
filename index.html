@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Great+Vibes&family=Noto+Sans+JP:wght@400;500;700&family=Playfair+Display:wght@600;700&family=Shippori+Mincho:wght@500;700&family=Yomogi&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/styles.css?v=v12">
+  <link rel="stylesheet" href="./css/styles.css?v=v13">
 </head>
 <body>
   <div class="app-shell">
@@ -940,6 +940,88 @@
     </div>
   </dialog>
 
-  <script type="module" src="./js/app.js?v=v12"></script>
+  <!-- Accessible Toast Notification Region -->
+  <div id="app-toast-region" class="toast-region" role="region" aria-label="お知らせ">
+    <div id="app-toast" class="app-toast is-hidden" popover="manual" role="status">
+      <div class="app-toast-body">
+        <p id="app-toast-message" class="app-toast-message"></p>
+        <button type="button" id="app-toast-close" class="btn btn-secondary app-toast-close" popovertarget="app-toast" popovertargetaction="hide">閉じる</button>
+      </div>
+    </div>
+  </div>
+  <p class="sr-only">画面の読み上げお知らせ</p>
+  <div id="app-aria-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Global Error Recovery Fallback (prevents whiteout on fatal error) -->
+  <div id="app-error-fallback" class="error-fallback is-hidden" role="alertdialog" aria-modal="true" aria-labelledby="error-fallback-title">
+    <div class="error-fallback-card">
+      <h2 id="error-fallback-title" class="error-fallback-title">画面の表示が止まってしまいました</h2>
+      <p id="error-fallback-desc" class="error-fallback-desc">ご心配いりません。下の大きなボタンを押すと、もう一度きれいに表示しなおします。</p>
+      <div class="btn-stack">
+        <button type="button" id="btn-error-reload" class="btn btn-primary">画面を再読み込みする</button>
+        <button type="button" id="btn-error-home" class="btn btn-secondary">最初の画面にもどる</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      function isIgnorableError(msg, err) {
+        var text = String(msg || (err && err.message) || '');
+        var name = String((err && err.name) || '');
+        if (name === 'AbortError') return true;
+        if (/ResizeObserver loop/i.test(text)) return true;
+        if (text === 'Script error.' && window.__MS_APP_READY__) return true;
+        return false;
+      }
+
+      window.__msShowErrorFallback = function (detail) {
+        try {
+          var box = document.getElementById('app-error-fallback');
+          if (!box) return;
+          box.classList.remove('is-hidden');
+          var reloadBtn = document.getElementById('btn-error-reload');
+          var homeBtn = document.getElementById('btn-error-home');
+          if (reloadBtn && !reloadBtn.dataset.bound) {
+            reloadBtn.dataset.bound = '1';
+            reloadBtn.addEventListener('click', function () {
+              window.location.reload();
+            });
+          }
+          if (homeBtn && !homeBtn.dataset.bound) {
+            homeBtn.dataset.bound = '1';
+            homeBtn.addEventListener('click', function () {
+              box.classList.add('is-hidden');
+              if (typeof window.__msRecoverToHome === 'function') {
+                try {
+                  window.__msRecoverToHome();
+                  return;
+                } catch (e) {
+                  // fall through to reload
+                }
+              }
+              window.location.reload();
+            });
+          }
+        } catch (e) {
+          // ignore
+        }
+      };
+
+      window.onerror = function (message, source, lineno, colno, error) {
+        if (isIgnorableError(message, error)) return false;
+        window.__msShowErrorFallback(message || 'onerror');
+        return false;
+      };
+
+      window.addEventListener('unhandledrejection', function (event) {
+        var reason = event && event.reason;
+        if (isIgnorableError('', reason)) return;
+        window.__msShowErrorFallback(reason && reason.message ? reason.message : 'unhandledrejection');
+      });
+    })();
+  </script>
+
+  <script type="module" src="./js/app.js?v=v13" onerror="window.__msShowErrorFallback && window.__msShowErrorFallback('module-load')"></script>
 </body>
 </html>

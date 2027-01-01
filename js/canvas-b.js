@@ -1,24 +1,25 @@
 // Type B: Event Report Photo Canvas Renderer (1080 x 1350 JPEG)
 
-import { formatDotDateJP } from './holidays.js?v=v12';
+import { formatDotDateJP } from './holidays.js?v=v13';
 import {
   FONT_STACKS,
+  getSafeCanvasContext,
   ensureCanvasFonts,
   loadImage,
   drawRoundedRect,
   drawImageCover,
   drawPhotoFallbackPlaceholder
-} from './canvas-utils.js?v=v12';
+} from './canvas-utils.js?v=v13';
 
 export const TYPE_B_WIDTH = 1080;
 export const TYPE_B_HEIGHT = 1350;
 
 export async function renderEventPhotoCanvas(canvas, photoItem, state, showLabel = true) {
+  if (!canvas) return;
   await ensureCanvasFonts();
 
-  canvas.width = TYPE_B_WIDTH;
-  canvas.height = TYPE_B_HEIGHT;
-  const ctx = canvas.getContext('2d');
+  const ctx = getSafeCanvasContext(canvas, TYPE_B_WIDTH, TYPE_B_HEIGHT);
+  if (!ctx) return;
 
   ctx.fillStyle = '#1C1917';
   ctx.fillRect(0, 0, TYPE_B_WIDTH, TYPE_B_HEIGHT);

@@ -1,5 +1,34 @@
 # 作業履歴・進捗ログ（PROGRESS.md）
 
+## 2026-12-31（第12回：別アプリ復帰時のホワイトアウト修正・エラー安全装置・ペースト案内トースト強化）
+### 原因と修正内容
+- **アプリ復帰時（`pageshow` / `visibilitychange` / `contextrestored`）の画面・Canvas自動復旧（`js/app.js`, `js/canvas-utils.js`, `js/canvas-a.js`〜`js/canvas-e.js`）**
+  - スマホでGemini・LINE・Instagram等へ切り替えた後に本アプリへ戻った際、WebKitのコンポジタ／Canvasメモリ解放や残留モーダル・ビューポートずれで真っ白になる不具合を解消。
+  - `handleAppResume()`（`pageshow` / `visibilitychange` / `contextrestored` 監視）を実装し、復帰時に①表示すべきビュー＆ステップ画面（`is-active`・インライン `display`・ステップ範囲）を再同期、②全Canvasに `getSafeCanvasContext()` ガードを導入して現在表示中の投稿タイプのCanvas＆プレビュー `<img>` を自動再描画（完了バッジや案内は維持）、③残留モーダル（`<dialog>`）・ローディング表示・押下不可のままの保存ボタン・横スクロールずれを自動解除、④コンポジタ再ペイントを安全に促すよう改修。
+  - クリップボードコピー時のオフスクリーン `<textarea style="left:-9999px">` 選択によるiOS Safariの横スクロール／自動ズーム起因の画面消失も解消し、Clipboard API優先＋ビューポート内安全フォールバックへ変更。
+  - 作業中（STEP4等）に Service Worker の `controllerchange` が走って意図せずリロードされるのを防ぐため、ホーム画面へ戻ったタイミングで安全に反映する遅延リロードへ改善し、`sw.js` のオフライン／復帰直後ネットワーク瞬断時のフォールバック（`ignoreSearch` キャッシュ一致・ナビゲーションシェル返却・`Response.error()`）も強化。
+- **メモリ解放による自動リロード対策・破損データ復旧・グローバルエラー安全装置（`js/store.js`, `index.html`, `css/styles.css`, `js/app.js`）**
+  - `js/store.js` の `loadSettings()` / `loadDraft()` / `loadWomanIllustration()` に構造検証と破損キー自動クリアを追加。`saveDraft()` で `QuotaExceededError` 発生時は写真データのみ除いてテキスト・ステップ状態を安全に再保存するフォールバックを実装。
+  - `init()`・`switchView()`・下書き復元・各Canvas描画に `try-catch` を徹底。
+  - `index.html` にインラインのグローバルエラー監視（`window.onerror` / `unhandledrejection` / モジュール読込失敗）と高コントラスト復旧パネル（`#app-error-fallback`：大きな「画面を再読み込みする」「最初の画面にもどる」ボタン）を追加し、万一のエラー時でも真っ白なまま放置されない安全装置を実装。
+- **Gemini起動の安全化と分かりやすいペースト案内トースト（`index.html`, `css/styles.css`, `js/app.js`）**
+  - Gemini起動を `window.open(geminiUrl, '_blank', 'noopener,noreferrer')`（および外部リンク `rel="noopener noreferrer"`）＋起動前の下書き自動保存へ改善。
+  - コピーボタン押下時に、`popover="manual"`（非対応ブラウザ向けフォールバック付き）の大きく見やすいトースト通知で「指示文をコピーしました！開いたGeminiの文字入力欄をポンと押して『ペースト』してください」を表示し、カード内の常時案内文も統一。
+  - 即時反映のためアセットおよび `sw.js` のキャッシュバージョンを `v13` へ更新。
+
+### 検証結果
+- `node --check` による全12 JSファイル（`js/*.js`, `sw.js`）構文チェック：全件合格。
+- Playwright + Headless Chrome（375×812スマホ幅、標準18px／拡大20px両モード）にて以下7項目すべて合格・コンソール／ページエラーゼロを確認：
+  1. 破損した `localStorage`（設定・下書き・女性イラスト）からの自動クリア＆正常ホーム起動。
+  2. STEP4での `window.open(url, '_blank', 'noopener,noreferrer')`、クリップボードコピー、横スクロールゼロ、大きなペースト案内トースト表示・閉じる操作。
+  3. STEP4でのCanvas消去・残留 `<dialog>`・無効化ボタン・パネル非表示状態からの `visibilitychange`／`pageshow (persisted: true)` 自動復旧（Canvas再描画・モーダル解除・コピー済みバッジ保持）。
+  4. OSメモリ解放相当のページリロード後の下書きバナー表示およびSTEP4への安全な復元。
+  5. タイプA・C・Dでの復帰再描画および拡大文字モード（20px）での横はみ出しゼロ（`scrollWidth <= 375`）。
+  6. グローバル `window.onerror` 発火時の復旧オーバーレイ（「画面を再読み込みする」「最初の画面にもどる」）表示およびホーム復旧。
+  7. `QuotaExceededError` 発生時のフォールバック保存と無停止動作。
+
+---
+
 ## 2026-12-31（第11回：Gemini出力のワンタップコピー向けコードブロック形式指定＆手順③案内文更新）
 ### 実施内容
 - **Gemini用指示文へのコードブロック出力指定の追加（`js/captions.js`）**

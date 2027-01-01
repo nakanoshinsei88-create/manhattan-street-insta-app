@@ -14,7 +14,7 @@ import {
   loadInstallGuideDismissed,
   saveInstallGuideDismissed,
   DEFAULT_SETTINGS
-} from './store.js?v=v12';
+} from './store.js?v=v13';
 import {
   ENGLISH_MONTHS,
   getJapaneseHolidaysForYear,
@@ -24,22 +24,38 @@ import {
   formatMonthDayJP,
   getNextMonthYearMonth,
   getTodayDateKey
-} from './holidays.js?v=v12';
-import { SEASONAL_META } from './backgrounds.js?v=v12';
-import { generateGeminiPrompt } from './captions.js?v=v12';
-import { renderCalendarCanvas } from './canvas-a.js?v=v12';
-import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js?v=v12';
-import { renderNoticeCanvas } from './canvas-c.js?v=v12';
-import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js?v=v12';
-import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js?v=v12';
+} from './holidays.js?v=v13';
+import { SEASONAL_META } from './backgrounds.js?v=v13';
+import { generateGeminiPrompt } from './captions.js?v=v13';
+import { renderCalendarCanvas } from './canvas-a.js?v=v13';
+import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js?v=v13';
+import { renderNoticeCanvas } from './canvas-c.js?v=v13';
+import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js?v=v13';
+import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js?v=v13';
 
 // ==================== App State ====================
 
-let settings = loadSettings();
-let womanIllustration = loadWomanIllustration();
+let settings = { ...DEFAULT_SETTINGS, regularEvents: [...DEFAULT_SETTINGS.regularEvents] };
+let womanIllustration = '';
+
+try {
+  settings = loadSettings();
+} catch {
+  settings = { ...DEFAULT_SETTINGS, regularEvents: [...DEFAULT_SETTINGS.regularEvents] };
+}
+
+try {
+  womanIllustration = loadWomanIllustration();
+} catch {
+  womanIllustration = '';
+}
 
 function getCurrentWomanIllustration() {
-  womanIllustration = loadWomanIllustration();
+  try {
+    womanIllustration = loadWomanIllustration();
+  } catch {
+    womanIllustration = '';
+  }
   return womanIllustration;
 }
 
@@ -170,36 +186,182 @@ function showConfirmDialog({ title = '確認', message, okText = 'はい', cance
 }
 
 function showMessage(el, text) {
+  if (!el) return;
   el.textContent = text;
   el.classList.remove('is-hidden');
 }
 
 function hideMessage(el) {
+  if (!el) return;
   el.textContent = '';
   el.classList.add('is-hidden');
 }
 
-function copyTextToClipboard(text) {
-  let synced = false;
+let appToastTimer = null;
+let lastToastTriggerEl = null;
+
+function supportsNativePopover(el) {
+  return Boolean(
+    el &&
+    typeof HTMLElement !== 'undefined' &&
+    Object.prototype.hasOwnProperty.call(HTMLElement.prototype, 'popover') &&
+    typeof el.showPopover === 'function' &&
+    typeof el.hidePopover === 'function'
+  );
+}
+
+function announceForScreenReader(text) {
   try {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.setAttribute('readonly', '');
-    ta.style.position = 'fixed';
-    ta.style.left = '-9999px';
-    document.body.appendChild(ta);
-    ta.select();
-    synced = document.execCommand('copy');
-    document.body.removeChild(ta);
+    if (typeof document.ariaNotify === 'function') {
+      document.ariaNotify(text);
+      return;
+    }
   } catch {
-    synced = false;
+    // fall back to live region
+  }
+  const live = $('app-aria-live');
+  if (live) {
+    live.textContent = '';
+    requestAnimationFrame(() => {
+      live.textContent = text;
+    });
+  }
+}
+
+function hideAppToast({ restoreFocus = false } = {}) {
+  if (appToastTimer) {
+    clearTimeout(appToastTimer);
+    appToastTimer = null;
+  }
+  const toast = $('app-toast');
+  if (!toast) return;
+  const wasFocusedInside = toast.contains(document.activeElement);
+  try {
+    if (supportsNativePopover(toast)) {
+      if (toast.matches(':popover-open')) {
+        toast.hidePopover();
+      }
+    }
+  } catch {
+    // ignore popover hide errors
+  }
+  toast.classList.remove('is-open');
+  toast.classList.add('is-hidden');
+
+  if (restoreFocus && wasFocusedInside && lastToastTriggerEl && typeof lastToastTriggerEl.focus === 'function') {
+    try {
+      lastToastTriggerEl.focus();
+    } catch {
+      // ignore focus errors
+    }
+  }
+}
+
+function scheduleToastAutoDismiss(durationMs) {
+  if (appToastTimer) {
+    clearTimeout(appToastTimer);
+    appToastTimer = null;
+  }
+  if (!durationMs || durationMs <= 0) return;
+  appToastTimer = setTimeout(() => {
+    const toast = $('app-toast');
+    if (toast && toast.contains(document.activeElement)) {
+      // Pause dismissal while user focus is inside the toast
+      const onFocusOut = () => {
+        if (!toast.contains(document.activeElement)) {
+          toast.removeEventListener('focusout', onFocusOut);
+          scheduleToastAutoDismiss(3000);
+        }
+      };
+      toast.addEventListener('focusout', onFocusOut);
+      return;
+    }
+    hideAppToast();
+  }, durationMs);
+}
+
+function showAppToast(message, { durationMs = 10000 } = {}) {
+  const toast = $('app-toast');
+  const msgEl = $('app-toast-message');
+  if (!toast || !msgEl) return;
+  // Do not surface toast behind an active modal dialog
+  if (document.querySelector('dialog[open]')) return;
+
+  lastToastTriggerEl = document.activeElement;
+  msgEl.textContent = message;
+  toast.classList.remove('is-hidden');
+
+  try {
+    if (supportsNativePopover(toast)) {
+      if (!toast.matches(':popover-open')) {
+        toast.showPopover();
+      }
+    } else {
+      toast.classList.add('is-open');
+    }
+  } catch {
+    toast.classList.add('is-open');
   }
 
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).catch(() => {});
+  announceForScreenReader(message);
+  scheduleToastAutoDismiss(durationMs);
+}
+
+function execCommandCopySafe(text) {
+  const prevX = window.scrollX || 0;
+  const prevY = window.scrollY || 0;
+  let ta = null;
+  try {
+    ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.setAttribute('aria-hidden', 'true');
+    // Keep inside viewport at 16px so iOS Safari never auto-zooms or jumps horizontally to -9999px
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.left = '0';
+    ta.style.width = '2px';
+    ta.style.height = '2px';
+    ta.style.padding = '0';
+    ta.style.border = '0';
+    ta.style.opacity = '0';
+    ta.style.fontSize = '16px';
+    ta.style.pointerEvents = 'none';
+    document.body.appendChild(ta);
+    if (typeof ta.focus === 'function') {
+      try {
+        ta.focus({ preventScroll: true });
+      } catch {
+        ta.focus();
+      }
+    }
+    ta.select();
+    if (typeof ta.setSelectionRange === 'function') {
+      ta.setSelectionRange(0, text.length);
+    }
+    const ok = document.execCommand('copy');
+    ta.blur();
+    return Boolean(ok);
+  } catch {
+    return false;
+  } finally {
+    if (ta && ta.parentNode) {
+      ta.parentNode.removeChild(ta);
+    }
+    if ((window.scrollX || 0) !== prevX || (window.scrollY || 0) !== prevY) {
+      window.scrollTo(prevX, prevY);
+    }
+  }
+}
+
+function copyTextToClipboard(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    navigator.clipboard.writeText(text).catch(() => {
+      execCommandCopySafe(text);
+    });
     return true;
   }
-  return synced;
+  return execCommandCopySafe(text);
 }
 
 function isIOSDevice() {
@@ -424,53 +586,101 @@ function markAfterSaveGuideSaved(containerId) {
 }
 
 function persistCurrentDraft() {
-  if (currentView === 'A') {
-    saveDraft({ type: 'A', typeA: stateA });
-  } else if (currentView === 'B') {
-    saveDraft({ type: 'B', typeB: stateB });
-  } else if (currentView === 'C') {
-    saveDraft({ type: 'C', typeC: stateC });
-  } else if (currentView === 'D') {
-    saveDraft({ type: 'D', typeD: stateD });
-  } else if (currentView === 'E') {
-    saveDraft({ type: 'E', typeE: stateE });
+  try {
+    if (currentView === 'A') {
+      saveDraft({ type: 'A', typeA: stateA });
+    } else if (currentView === 'B') {
+      saveDraft({ type: 'B', typeB: stateB });
+    } else if (currentView === 'C') {
+      saveDraft({ type: 'C', typeC: stateC });
+    } else if (currentView === 'D') {
+      saveDraft({ type: 'D', typeD: stateD });
+    } else if (currentView === 'E') {
+      saveDraft({ type: 'E', typeE: stateE });
+    }
+  } catch {
+    // ignore storage failures so UI never breaks
   }
 }
 
-// ==================== View Navigation ====================
+// ==================== View Navigation & Resume Safety ====================
+
+const VIEW_ID_MAP = {
+  home: 'view-home',
+  A: 'view-type-a',
+  B: 'view-type-b',
+  C: 'view-type-c',
+  D: 'view-type-d',
+  E: 'view-type-e',
+  settings: 'view-settings'
+};
+
+let pendingSwReload = false;
+
+function clampStepValue(step, maxStep) {
+  const num = Number(step);
+  if (!Number.isFinite(num)) return 1;
+  return Math.max(1, Math.min(maxStep, Math.round(num)));
+}
+
+function applyActiveViewElement(viewName) {
+  const safeView = Object.prototype.hasOwnProperty.call(VIEW_ID_MAP, viewName) ? viewName : 'home';
+  const targetId = VIEW_ID_MAP[safeView];
+  const targetEl = $(targetId);
+  if (!targetEl) return 'home';
+
+  currentView = safeView;
+  Object.values(VIEW_ID_MAP).forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    const isTarget = id === targetId;
+    el.classList.toggle('is-active', isTarget);
+    if (isTarget && el.style.display === 'none') {
+      el.style.display = '';
+    }
+  });
+  return safeView;
+}
 
 function switchView(viewName) {
-  currentView = viewName;
-  const map = {
-    home: 'view-home',
-    A: 'view-type-a',
-    B: 'view-type-b',
-    C: 'view-type-c',
-    D: 'view-type-d',
-    E: 'view-type-e',
-    settings: 'view-settings'
-  };
+  const safeView = applyActiveViewElement(viewName);
+  try {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  } catch {
+    window.scrollTo(0, 0);
+  }
 
-  Object.values(map).forEach((id) => {
-    $(id).classList.remove('is-active');
-  });
-  $(map[viewName]).classList.add('is-active');
-  window.scrollTo({ top: 0, behavior: 'instant' });
+  if (safeView === 'home' && pendingSwReload && navigator.onLine !== false) {
+    pendingSwReload = false;
+    window.location.reload();
+    return;
+  }
 
-  if (viewName === 'home') {
-    refreshHomeView();
-  } else if (viewName === 'A') {
-    renderTypeAView();
-  } else if (viewName === 'B') {
-    renderTypeBView();
-  } else if (viewName === 'C') {
-    renderTypeCView();
-  } else if (viewName === 'D') {
-    renderTypeDView();
-  } else if (viewName === 'E') {
-    renderTypeEView();
-  } else if (viewName === 'settings') {
-    renderSettingsView();
+  try {
+    if (safeView === 'home') {
+      refreshHomeView();
+    } else if (safeView === 'A') {
+      renderTypeAView();
+    } else if (safeView === 'B') {
+      renderTypeBView();
+    } else if (safeView === 'C') {
+      renderTypeCView();
+    } else if (safeView === 'D') {
+      renderTypeDView();
+    } else if (safeView === 'E') {
+      renderTypeEView();
+    } else if (safeView === 'settings') {
+      renderSettingsView();
+    }
+  } catch {
+    // Never leave the user on a blank/white screen if a view fails to render
+    applyActiveViewElement('home');
+    try {
+      refreshHomeView();
+    } catch {
+      // ignore secondary errors
+    }
+    showAppToast('画面の表示をやり直しました。もう一度お選びください。');
   }
 }
 
@@ -549,7 +759,12 @@ function refreshHomeView() {
     installBanner.classList.toggle('is-hidden', !showInstall);
   }
 
-  const draft = loadDraft();
+  let draft = null;
+  try {
+    draft = loadDraft();
+  } catch {
+    draft = null;
+  }
   const banner = $('draft-banner');
   if (!draft) {
     banner.classList.add('is-hidden');
@@ -563,7 +778,7 @@ function refreshHomeView() {
     E: 'ジャズ・音楽紹介'
   };
   const dt = draft.updatedAt ? new Date(draft.updatedAt) : null;
-  const timeStr = dt
+  const timeStr = dt && !Number.isNaN(dt.getTime())
     ? `${dt.getMonth() + 1}月${dt.getDate()}日 ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`
     : '';
   $('draft-summary').textContent = `種類：${typeNames[draft.type] || '投稿'}${timeStr ? `（${timeStr} 保存）` : ''}`;
@@ -572,8 +787,12 @@ function refreshHomeView() {
 
 // ==================== Shared 4-Step Posting Workflow (Steps 2, 3, 4) ====================
 
+const GEMINI_COPY_TOAST_MESSAGE =
+  '指示文をコピーしました！開いたGeminiの文字入力欄をポンと押して「ペースト」してください';
+
 function renderCaptionWidget(containerId, type, getStateFn) {
   const container = $(containerId);
+  if (!container) return;
   const state = getStateFn();
   const geminiPrompt = generateGeminiPrompt(type, state, settings);
   const geminiUrl = (settings.gemUrl && settings.gemUrl.trim()) || 'https://gemini.google.com/app';
@@ -591,12 +810,12 @@ function renderCaptionWidget(containerId, type, getStateFn) {
         <span class="step-done-badge is-hidden js-step2-done">✓ コピー済み</span>
       </div>
     </div>
-    <p class="field-help">ボタンを押すと指示文がコピーされてGeminiが開きます。入力欄に「ペースト（貼り付け）」して、①で保存した写真を添付して送信してください。</p>
+    <p class="field-help">ボタンを押すと指示文がコピーされてGeminiが開きます。文字入力欄をポンと押して「ペースト（貼り付け）」し、①で保存した写真を添付して送信してください。</p>
     <button type="button" class="btn btn-gemini js-open-gemini">指示文をコピーしてGeminiを開く</button>
     <div class="gemini-guide-box is-hidden js-gemini-guide" role="status">
-      ✓ 指示文をコピーしました！開いたGeminiの入力欄に「ペースト（貼り付け）」して、①で保存した写真を添付して送信してください。
+      ✓ ${GEMINI_COPY_TOAST_MESSAGE}（続けて、①で保存した写真を添付して送信します）
       <div class="mt-sm">
-        <a href="${escapeAttr(geminiUrl)}" target="_blank" rel="noopener" class="btn btn-secondary">Geminiが自動で開かないときはここを押す</a>
+        <a href="${escapeAttr(geminiUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Geminiが自動で開かないときはここを押す</a>
       </div>
     </div>
     <details class="prompt-details">
@@ -613,7 +832,13 @@ function renderCaptionWidget(containerId, type, getStateFn) {
     geminiCard.querySelector('.js-gemini-guide').classList.remove('is-hidden');
     geminiCard.querySelector('.js-step2-done').classList.remove('is-hidden');
     geminiCard.classList.add('is-step-done');
-    window.open(geminiUrl, '_blank', 'noopener');
+    persistCurrentDraft();
+    showAppToast(GEMINI_COPY_TOAST_MESSAGE, { durationMs: 12000 });
+    try {
+      window.open(geminiUrl, '_blank', 'noopener,noreferrer');
+    } catch {
+      // Fallback link is already visible inside .js-gemini-guide
+    }
   });
 
   // Step 3: MMP Group LINE Double-Check
@@ -627,9 +852,12 @@ function renderCaptionWidget(containerId, type, getStateFn) {
       </div>
     </div>
     <p class="field-help">Geminiが枠の中に文章を作ってくれます。枠の右上にある「コピー」ボタンを押して、MMPグループLINEに「文章」と「①で保存した写真」を送り、仲間に確認してもらいましょう。</p>
-    <a href="https://line.me/R/" target="_blank" rel="noopener" class="btn btn-line js-open-line">LINEを開く</a>
+    <a href="https://line.me/R/" target="_blank" rel="noopener noreferrer" class="btn btn-line js-open-line">LINEを開く</a>
     <p class="next-steps-note">※LINEが開いたら、MMPグループをえらんで文章と写真を送ってください。</p>
   `;
+  lineCard.querySelector('.js-open-line').addEventListener('click', () => {
+    persistCurrentDraft();
+  });
 
   // Step 4: Instagram Post
   const instaCard = document.createElement('div');
@@ -642,9 +870,12 @@ function renderCaptionWidget(containerId, type, getStateFn) {
       </div>
     </div>
     <p class="field-help">MMPグループLINEで仲間からOKが出たら、Instagramを開いて写真と文章を投稿しましょう！</p>
-    <a href="https://www.instagram.com/" target="_blank" rel="noopener" class="btn btn-instagram js-open-instagram">Instagramを開く</a>
+    <a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer" class="btn btn-instagram js-open-instagram">Instagramを開く</a>
     <p class="next-steps-note">※Instagramアプリが入っているスマホでは、そのままアプリが開きます。</p>
   `;
+  instaCard.querySelector('.js-open-instagram').addEventListener('click', () => {
+    persistCurrentDraft();
+  });
 
   // Return to Home
   const finishWrap = document.createElement('div');
@@ -677,13 +908,16 @@ const A_STEP_TITLES = {
 
 function renderTypeAView() {
   const totalSteps = 5;
+  stateA.step = clampStepValue(stateA.step, totalSteps);
   const step = stateA.step;
   $('a-step-count').textContent = `ステップ ${step} / ${totalSteps}`;
   $('a-step-bar').style.width = `${(step / totalSteps) * 100}%`;
-  $('a-step-heading').textContent = A_STEP_TITLES[step];
+  $('a-step-heading').textContent = A_STEP_TITLES[step] || A_STEP_TITLES[1];
 
   document.querySelectorAll('[data-a-step]').forEach((el) => {
-    el.classList.toggle('is-active', Number(el.dataset.aStep) === step);
+    const isActive = Number(el.dataset.aStep) === step;
+    el.classList.toggle('is-active', isActive);
+    if (isActive && el.style.display === 'none') el.style.display = '';
   });
 
   $('a-btn-back').textContent = step === 1 ? '最初の画面へ' : 'もどる';
@@ -1042,12 +1276,14 @@ function renderTypeACanvasNow() {
   const seq = ++typeARenderSeq;
   const canvas = $('canvas-a');
   const currentChar = getCurrentWomanIllustration();
-  const task = renderCalendarCanvas(canvas, stateA, settings, currentChar).then(async () => {
-    if (seq !== typeARenderSeq) {
-      return typeARenderPromise;
-    }
-    await syncPreviewImageAndCache('A', canvas, 'preview-img-a', getTypeAFilename(), 'image/png', 0.92);
-  });
+  const task = renderCalendarCanvas(canvas, stateA, settings, currentChar)
+    .then(async () => {
+      if (seq !== typeARenderSeq) {
+        return typeARenderPromise;
+      }
+      await syncPreviewImageAndCache('A', canvas, 'preview-img-a', getTypeAFilename(), 'image/png', 0.92);
+    })
+    .catch(() => {});
   typeARenderPromise = task;
   return task;
 }
@@ -1084,13 +1320,16 @@ const B_STEP_TITLES = {
 
 function renderTypeBView() {
   const totalSteps = 4;
+  stateB.step = clampStepValue(stateB.step, totalSteps);
   const step = stateB.step;
   $('b-step-count').textContent = `ステップ ${step} / ${totalSteps}`;
   $('b-step-bar').style.width = `${(step / totalSteps) * 100}%`;
-  $('b-step-heading').textContent = B_STEP_TITLES[step];
+  $('b-step-heading').textContent = B_STEP_TITLES[step] || B_STEP_TITLES[1];
 
   document.querySelectorAll('[data-b-step]').forEach((el) => {
-    el.classList.toggle('is-active', Number(el.dataset.bStep) === step);
+    const isActive = Number(el.dataset.bStep) === step;
+    el.classList.toggle('is-active', isActive);
+    if (isActive && el.style.display === 'none') el.style.display = '';
   });
 
   $('b-btn-back').textContent = step === 1 ? '最初の画面へ' : 'もどる';
@@ -1163,8 +1402,12 @@ function renderStepB1() {
 async function drawCropStageB() {
   const photo = stateB.photos[stateB.activePhotoIndex];
   if (!photo) return;
-  const canvas = $('b-crop-canvas');
-  await renderEventPhotoCanvas(canvas, photo, stateB, false);
+  try {
+    const canvas = $('b-crop-canvas');
+    await renderEventPhotoCanvas(canvas, photo, stateB, false);
+  } catch {
+    // ignore transient canvas errors
+  }
 }
 
 function renderStepB2() {
@@ -1226,6 +1469,33 @@ async function buildAllTypeBFiles() {
   return files;
 }
 
+async function redrawTypeBFinalCanvas() {
+  try {
+    const total = stateB.photos.length;
+    if (stateB.resultIndex >= total) stateB.resultIndex = 0;
+    const photo = stateB.photos[stateB.resultIndex] || null;
+    const showLabel = stateB.applyScope === 'first' ? stateB.resultIndex === 0 : true;
+    const canvas = $('canvas-b');
+    await renderEventPhotoCanvas(canvas, photo, stateB, showLabel);
+
+    const currentFilename = buildEventFilename(stateB.eventDate, stateB.eventName, stateB.resultIndex, total);
+    await syncPreviewImageAndCache('B', canvas, 'preview-img-b', currentFilename, 'image/jpeg', 0.92);
+
+    // Pre-build all photo files in background for instant synchronous iOS multi-photo share
+    const allSeq = ++previewSyncSeq.BAll;
+    preparedPhotoCache.BAll = null;
+    if (total > 1) {
+      buildAllTypeBFiles().then((files) => {
+        if (allSeq === previewSyncSeq.BAll && files.length === total) {
+          preparedPhotoCache.BAll = { files };
+        }
+      }).catch(() => {});
+    }
+  } catch {
+    // keep screen usable even if canvas redraw fails transiently
+  }
+}
+
 async function renderStepB4() {
   hideMessage($('b-save-feedback'));
   const total = stateB.photos.length;
@@ -1236,8 +1506,6 @@ async function renderStepB4() {
   $('b-res-counter').textContent = `${stateB.resultIndex + 1} / ${Math.max(1, total)}枚目`;
   configurePrimarySaveUI('b-save-current', 'b-save-hint', { allBtnId: 'b-save-all', totalCount: Math.max(1, total) });
 
-  const photo = stateB.photos[stateB.resultIndex] || null;
-  const showLabel = stateB.applyScope === 'first' ? stateB.resultIndex === 0 : true;
   const canvas = $('canvas-b');
   renderAfterSaveGuide('b-next-steps', {
     downloadFallbackFn: async () => {
@@ -1250,21 +1518,7 @@ async function renderStepB4() {
   });
   renderCaptionWidget('b-caption-area', 'B', () => stateB);
 
-  await renderEventPhotoCanvas(canvas, photo, stateB, showLabel);
-
-  const currentFilename = buildEventFilename(stateB.eventDate, stateB.eventName, stateB.resultIndex, total);
-  await syncPreviewImageAndCache('B', canvas, 'preview-img-b', currentFilename, 'image/jpeg', 0.92);
-
-  // Pre-build all photo files in background for instant synchronous iOS multi-photo share
-  const allSeq = ++previewSyncSeq.BAll;
-  preparedPhotoCache.BAll = null;
-  if (total > 1) {
-    buildAllTypeBFiles().then((files) => {
-      if (allSeq === previewSyncSeq.BAll && files.length === total) {
-        preparedPhotoCache.BAll = { files };
-      }
-    }).catch(() => {});
-  }
+  await redrawTypeBFinalCanvas();
 }
 
 // ==================== TYPE C: NOTICE ====================
@@ -1277,13 +1531,16 @@ const C_STEP_TITLES = {
 
 function renderTypeCView() {
   const totalSteps = 3;
+  stateC.step = clampStepValue(stateC.step, totalSteps);
   const step = stateC.step;
   $('c-step-count').textContent = `ステップ ${step} / ${totalSteps}`;
   $('c-step-bar').style.width = `${(step / totalSteps) * 100}%`;
-  $('c-step-heading').textContent = C_STEP_TITLES[step];
+  $('c-step-heading').textContent = C_STEP_TITLES[step] || C_STEP_TITLES[1];
 
   document.querySelectorAll('[data-c-step]').forEach((el) => {
-    el.classList.toggle('is-active', Number(el.dataset.cStep) === step);
+    const isActive = Number(el.dataset.cStep) === step;
+    el.classList.toggle('is-active', isActive);
+    if (isActive && el.style.display === 'none') el.style.display = '';
   });
 
   $('c-btn-back').textContent = step === 1 ? '最初の画面へ' : 'もどる';
@@ -1311,6 +1568,18 @@ function renderStepC2() {
   $('c-body').value = stateC.body || '';
 }
 
+async function redrawTypeCFinalCanvas() {
+  try {
+    const canvas = $('canvas-c');
+    const datePart = stateC.startDate || todayKey;
+    const filename = `${datePart}_notice.png`;
+    await renderNoticeCanvas(canvas, stateC, settings, getCurrentWomanIllustration());
+    await syncPreviewImageAndCache('C', canvas, 'preview-img-c', filename, 'image/png', 0.92);
+  } catch {
+    // keep screen usable even if canvas redraw fails transiently
+  }
+}
+
 async function renderStepC3() {
   hideMessage($('c-save-feedback'));
   configurePrimarySaveUI('c-save-image', 'c-save-hint');
@@ -1326,8 +1595,7 @@ async function renderStepC3() {
     }
   });
   renderCaptionWidget('c-caption-area', 'C', () => stateC);
-  await renderNoticeCanvas(canvas, stateC, settings, getCurrentWomanIllustration());
-  await syncPreviewImageAndCache('C', canvas, 'preview-img-c', filename, 'image/png', 0.92);
+  await redrawTypeCFinalCanvas();
 }
 
 // ==================== TYPE D: DRINK INTRODUCTION ====================
@@ -1343,13 +1611,16 @@ const D_STEP_TITLES = {
 
 function renderTypeDView() {
   const totalSteps = 4;
+  stateD.step = clampStepValue(stateD.step, totalSteps);
   const step = stateD.step;
   $('d-step-count').textContent = `ステップ ${step} / ${totalSteps}`;
   $('d-step-bar').style.width = `${(step / totalSteps) * 100}%`;
-  $('d-step-heading').textContent = D_STEP_TITLES[step];
+  $('d-step-heading').textContent = D_STEP_TITLES[step] || D_STEP_TITLES[1];
 
   document.querySelectorAll('[data-d-step]').forEach((el) => {
-    el.classList.toggle('is-active', Number(el.dataset.dStep) === step);
+    const isActive = Number(el.dataset.dStep) === step;
+    el.classList.toggle('is-active', isActive);
+    if (isActive && el.style.display === 'none') el.style.display = '';
   });
 
   $('d-btn-back').textContent = step === 1 ? '最初の画面へ' : 'もどる';
@@ -1376,7 +1647,11 @@ function renderStepD1() {
 
 async function drawCropStageD() {
   if (!stateD.photo) return;
-  await renderDrinkPhotoCanvas($('d-crop-canvas'), stateD.photo, stateD, false);
+  try {
+    await renderDrinkPhotoCanvas($('d-crop-canvas'), stateD.photo, stateD, false);
+  } catch {
+    // ignore transient canvas errors
+  }
 }
 
 function renderStepD2() {
@@ -1410,6 +1685,17 @@ function renderStepD3() {
   $('d-memo').value = stateD.memo || '';
 }
 
+async function redrawTypeDFinalCanvas() {
+  try {
+    const canvas = $('canvas-d');
+    const filename = buildDrinkFilename(todayKey);
+    await renderDrinkPhotoCanvas(canvas, stateD.photo, stateD, true, settings);
+    await syncPreviewImageAndCache('D', canvas, 'preview-img-d', filename, 'image/jpeg', 0.92);
+  } catch {
+    // keep screen usable even if canvas redraw fails transiently
+  }
+}
+
 async function renderStepD4() {
   hideMessage($('d-save-feedback'));
   configurePrimarySaveUI('d-save-image', 'd-save-hint');
@@ -1423,8 +1709,7 @@ async function renderStepD4() {
     }
   });
   renderCaptionWidget('d-caption-area', 'D', () => stateD);
-  await renderDrinkPhotoCanvas(canvas, stateD.photo, stateD, true, settings);
-  await syncPreviewImageAndCache('D', canvas, 'preview-img-d', filename, 'image/jpeg', 0.92);
+  await redrawTypeDFinalCanvas();
 }
 
 // ==================== TYPE E: JAZZ / MUSIC ====================
@@ -1440,13 +1725,16 @@ const E_STEP_TITLES = {
 
 function renderTypeEView() {
   const totalSteps = 4;
+  stateE.step = clampStepValue(stateE.step, totalSteps);
   const step = stateE.step;
   $('e-step-count').textContent = `ステップ ${step} / ${totalSteps}`;
   $('e-step-bar').style.width = `${(step / totalSteps) * 100}%`;
-  $('e-step-heading').textContent = E_STEP_TITLES[step];
+  $('e-step-heading').textContent = E_STEP_TITLES[step] || E_STEP_TITLES[1];
 
   document.querySelectorAll('[data-e-step]').forEach((el) => {
-    el.classList.toggle('is-active', Number(el.dataset.eStep) === step);
+    const isActive = Number(el.dataset.eStep) === step;
+    el.classList.toggle('is-active', isActive);
+    if (isActive && el.style.display === 'none') el.style.display = '';
   });
 
   $('e-btn-back').textContent = step === 1 ? '最初の画面へ' : 'もどる';
@@ -1473,7 +1761,11 @@ function renderStepE1() {
 
 async function drawCropStageE() {
   if (!stateE.photo) return;
-  await renderMusicPhotoCanvas($('e-crop-canvas'), stateE.photo, stateE, false);
+  try {
+    await renderMusicPhotoCanvas($('e-crop-canvas'), stateE.photo, stateE, false);
+  } catch {
+    // ignore transient canvas errors
+  }
 }
 
 function renderStepE2() {
@@ -1514,6 +1806,17 @@ function renderStepE3() {
   $('e-memo').value = stateE.memo || '';
 }
 
+async function redrawTypeEFinalCanvas() {
+  try {
+    const canvas = $('canvas-e');
+    const filename = buildMusicFilename(todayKey);
+    await renderMusicPhotoCanvas(canvas, stateE.photo, stateE, true);
+    await syncPreviewImageAndCache('E', canvas, 'preview-img-e', filename, 'image/jpeg', 0.92);
+  } catch {
+    // keep screen usable even if canvas redraw fails transiently
+  }
+}
+
 async function renderStepE4() {
   hideMessage($('e-save-feedback'));
   configurePrimarySaveUI('e-save-image', 'e-save-hint');
@@ -1527,8 +1830,7 @@ async function renderStepE4() {
     }
   });
   renderCaptionWidget('e-caption-area', 'E', () => stateE);
-  await renderMusicPhotoCanvas(canvas, stateE.photo, stateE, true);
-  await syncPreviewImageAndCache('E', canvas, 'preview-img-e', filename, 'image/jpeg', 0.92);
+  await redrawTypeEFinalCanvas();
 }
 
 // ==================== SETTINGS ====================
@@ -1647,25 +1949,43 @@ function bindEvents() {
     $('btn-pwa-native-install').classList.add('is-hidden');
   });
 
+  // Toast close button
+  const toastCloseBtn = $('app-toast-close');
+  if (toastCloseBtn) {
+    toastCloseBtn.addEventListener('click', () => hideAppToast({ restoreFocus: true }));
+  }
+
   // Home draft banner
   $('btn-resume-draft').addEventListener('click', () => {
-    const draft = loadDraft();
-    if (!draft) return;
-    if (draft.type === 'A' && draft.typeA) {
-      stateA = { ...createInitialTypeA(), ...draft.typeA };
-      switchView('A');
-    } else if (draft.type === 'B' && draft.typeB) {
-      stateB = { ...createInitialTypeB(), ...draft.typeB };
-      switchView('B');
-    } else if (draft.type === 'C' && draft.typeC) {
-      stateC = { ...createInitialTypeC(), ...draft.typeC };
-      switchView('C');
-    } else if (draft.type === 'D' && draft.typeD) {
-      stateD = { ...createInitialTypeD(), ...draft.typeD };
-      switchView('D');
-    } else if (draft.type === 'E' && draft.typeE) {
-      stateE = { ...createInitialTypeE(), ...draft.typeE };
-      switchView('E');
+    try {
+      const draft = loadDraft();
+      if (!draft) {
+        refreshHomeView();
+        return;
+      }
+      if (draft.type === 'A' && draft.typeA) {
+        stateA = { ...createInitialTypeA(), ...draft.typeA };
+        switchView('A');
+      } else if (draft.type === 'B' && draft.typeB) {
+        stateB = { ...createInitialTypeB(), ...draft.typeB };
+        switchView('B');
+      } else if (draft.type === 'C' && draft.typeC) {
+        stateC = { ...createInitialTypeC(), ...draft.typeC };
+        switchView('C');
+      } else if (draft.type === 'D' && draft.typeD) {
+        stateD = { ...createInitialTypeD(), ...draft.typeD };
+        switchView('D');
+      } else if (draft.type === 'E' && draft.typeE) {
+        stateE = { ...createInitialTypeE(), ...draft.typeE };
+        switchView('E');
+      } else {
+        clearDraft();
+        refreshHomeView();
+      }
+    } catch {
+      clearDraft();
+      switchView('home');
+      showAppToast('下書きデータを開けなかったため、最初の画面にもどしました。');
     }
   });
 
@@ -2628,27 +2948,245 @@ function changeTargetMonthA(year, month) {
   persistCurrentDraft();
 }
 
+// ==================== Resume Recovery (pageshow / visibilitychange) ====================
+
+const SAVE_BUTTON_IDS = [
+  'a-save-image',
+  'b-save-current',
+  'b-save-all',
+  'c-save-image',
+  'd-save-image',
+  'e-save-image'
+];
+
+const APP_CANVAS_IDS = [
+  'canvas-a',
+  'canvas-b',
+  'b-crop-canvas',
+  'canvas-c',
+  'canvas-d',
+  'd-crop-canvas',
+  'canvas-e',
+  'e-crop-canvas'
+];
+
+let resumeRedrawTimer = null;
+
+function cleanupLingeringOverlays() {
+  try {
+    ['confirm-dialog', 'install-guide-dialog'].forEach((id) => {
+      const dialog = $(id);
+      if (dialog && dialog.open && typeof dialog.close === 'function') {
+        dialog.close();
+      }
+    });
+
+    document.querySelectorAll('.app-loading-overlay, [data-loading-overlay]').forEach((el) => {
+      el.classList.add('is-hidden');
+    });
+
+    SAVE_BUTTON_IDS.forEach((id) => {
+      const btn = $(id);
+      if (btn && btn.disabled) btn.disabled = false;
+    });
+
+    const shell = document.querySelector('.app-shell');
+    const main = $('app-main');
+    [document.body, shell, main].forEach((el) => {
+      if (!el) return;
+      if (el.style.display === 'none') el.style.display = '';
+      if (el.style.visibility === 'hidden') el.style.visibility = '';
+      if (el.style.opacity === '0') el.style.opacity = '';
+    });
+
+    if ((window.scrollX || 0) !== 0) {
+      window.scrollTo(0, window.scrollY || 0);
+    }
+  } catch {
+    // ignore cleanup errors
+  }
+}
+
+function syncActiveScreenVisibility() {
+  const safeView = applyActiveViewElement(currentView);
+
+  const stepConfigs = {
+    A: { attr: 'aStep', selector: '[data-a-step]', state: stateA, max: 5, finalStep: 5, captionId: 'a-caption-area', getState: () => stateA },
+    B: { attr: 'bStep', selector: '[data-b-step]', state: stateB, max: 4, finalStep: 4, captionId: 'b-caption-area', getState: () => stateB },
+    C: { attr: 'cStep', selector: '[data-c-step]', state: stateC, max: 3, finalStep: 3, captionId: 'c-caption-area', getState: () => stateC },
+    D: { attr: 'dStep', selector: '[data-d-step]', state: stateD, max: 4, finalStep: 4, captionId: 'd-caption-area', getState: () => stateD },
+    E: { attr: 'eStep', selector: '[data-e-step]', state: stateE, max: 4, finalStep: 4, captionId: 'e-caption-area', getState: () => stateE }
+  };
+
+  const cfg = stepConfigs[safeView];
+  if (cfg) {
+    cfg.state.step = clampStepValue(cfg.state.step, cfg.max);
+    let activePanelCount = 0;
+    document.querySelectorAll(cfg.selector).forEach((el) => {
+      const isActive = Number(el.dataset[cfg.attr]) === cfg.state.step;
+      el.classList.toggle('is-active', isActive);
+      if (isActive) {
+        activePanelCount += 1;
+        if (el.style.display === 'none') el.style.display = '';
+      }
+    });
+    if (activePanelCount === 0) {
+      switchView(safeView);
+      return;
+    }
+    if (cfg.state.step === cfg.finalStep) {
+      const capEl = $(cfg.captionId);
+      if (capEl && capEl.children.length === 0) {
+        renderCaptionWidget(cfg.captionId, safeView, cfg.getState);
+      }
+    }
+  }
+}
+
+async function redrawActiveCanvasOnResume() {
+  try {
+    if (currentView === 'A' && stateA.step === 5) {
+      await renderTypeACanvasNow();
+    } else if (currentView === 'B' && stateB.step === 1 && stateB.photos.length > 0) {
+      await drawCropStageB();
+    } else if (currentView === 'B' && stateB.step === 4) {
+      await redrawTypeBFinalCanvas();
+    } else if (currentView === 'C' && stateC.step === 3) {
+      await redrawTypeCFinalCanvas();
+    } else if (currentView === 'D' && stateD.step === 1 && stateD.photo) {
+      await drawCropStageD();
+    } else if (currentView === 'D' && stateD.step === 4) {
+      await redrawTypeDFinalCanvas();
+    } else if (currentView === 'E' && stateE.step === 1 && stateE.photo) {
+      await drawCropStageE();
+    } else if (currentView === 'E' && stateE.step === 4) {
+      await redrawTypeEFinalCanvas();
+    } else if (currentView === 'home') {
+      refreshHomeView();
+    }
+  } catch {
+    // keep screen usable even if canvas redraw fails
+  }
+}
+
+function handleAppResume(reason = 'resume') {
+  try {
+    updateOnlineStatus();
+    cleanupLingeringOverlays();
+    syncActiveScreenVisibility();
+
+    // Debounce canvas redraw when pageshow + visibilitychange fire back-to-back
+    if (resumeRedrawTimer) {
+      clearTimeout(resumeRedrawTimer);
+    }
+    resumeRedrawTimer = setTimeout(() => {
+      resumeRedrawTimer = null;
+      redrawActiveCanvasOnResume();
+      requestAnimationFrame(() => {
+        try {
+          // Force WebKit/Blink compositor layer repaint after returning from another app
+          void document.documentElement.offsetHeight;
+          const activeView = document.querySelector('.view.is-active');
+          if (!activeView) {
+            switchView('home');
+          }
+        } catch {
+          // ignore repaint check errors
+        }
+      });
+    }, reason === 'pageshow-bfcache' ? 40 : 100);
+  } catch {
+    try {
+      switchView('home');
+    } catch {
+      if (typeof window.__msShowErrorFallback === 'function') {
+        window.__msShowErrorFallback('resume-failed');
+      }
+    }
+  }
+}
+
+function bindResumeRecoveryListeners() {
+  window.addEventListener('pageshow', (event) => {
+    handleAppResume(event && event.persisted ? 'pageshow-bfcache' : 'pageshow');
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      handleAppResume('visibilitychange');
+    } else {
+      persistCurrentDraft();
+    }
+  });
+
+  window.addEventListener('pagehide', () => {
+    persistCurrentDraft();
+  });
+
+  APP_CANVAS_IDS.forEach((id) => {
+    const canvas = $(id);
+    if (!canvas) return;
+    canvas.addEventListener('contextlost', (e) => {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    });
+    canvas.addEventListener('contextrestored', () => {
+      handleAppResume('contextrestored');
+    });
+  });
+
+  window.__msRecoverToHome = () => {
+    cleanupLingeringOverlays();
+    hideAppToast();
+    switchView('home');
+  };
+}
+
 // ==================== Init & Service Worker ====================
 
 function init() {
-  applyFontScale(settings.fontScale);
-  updateOnlineStatus();
-  refreshHeaderAndStoreSummary();
-  bindEvents();
-  refreshHomeView();
+  try {
+    applyFontScale(settings.fontScale);
+    updateOnlineStatus();
+    refreshHeaderAndStoreSummary();
+    bindEvents();
+    bindResumeRecoveryListeners();
+    applyActiveViewElement('home');
+    refreshHomeView();
+    window.__MS_APP_READY__ = true;
+  } catch {
+    try {
+      clearDraft();
+      applyActiveViewElement('home');
+      refreshHomeView();
+      window.__MS_APP_READY__ = true;
+    } catch {
+      if (typeof window.__msShowErrorFallback === 'function') {
+        window.__msShowErrorFallback('init-failed');
+      }
+    }
+  }
 
   if ('serviceWorker' in navigator) {
-    const hadController = Boolean(navigator.serviceWorker.controller);
-    let refreshing = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!hadController || refreshing) return;
-      refreshing = true;
-      window.location.reload();
-    });
-    navigator.serviceWorker
-      .register('./sw.js', { updateViaCache: 'none' })
-      .then((reg) => reg.update().catch(() => {}))
-      .catch(() => {});
+    try {
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || refreshing) return;
+        // Avoid abrupt white-flash reload while staff is mid-workflow (e.g. returning from Gemini on STEP4)
+        if (currentView !== 'home' || navigator.onLine === false) {
+          pendingSwReload = true;
+          return;
+        }
+        refreshing = true;
+        window.location.reload();
+      });
+      navigator.serviceWorker
+        .register('./sw.js', { updateViaCache: 'none' })
+        .then((reg) => reg.update().catch(() => {}))
+        .catch(() => {});
+    } catch {
+      // ignore service worker registration errors
+    }
   }
 }
 

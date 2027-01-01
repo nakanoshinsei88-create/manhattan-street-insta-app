@@ -18,6 +18,100 @@ export const DEFAULT_SETTINGS = {
   fontScale: 'normal'
 };
 
+function safeRemoveItem(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function isPlainObject(val) {
+  return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
+}
+
+function safeString(val, fallback) {
+  return typeof val === 'string' ? val : fallback;
+}
+
+function clampStep(val, maxStep) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return 1;
+  return Math.max(1, Math.min(maxStep, Math.round(num)));
+}
+
+function sanitizePhotoItem(photo) {
+  if (!isPlainObject(photo)) return null;
+  if (typeof photo.dataUrl !== 'string' || !photo.dataUrl.startsWith('data:image/')) {
+    return null;
+  }
+  const offsetX = Number(photo.offsetX);
+  const offsetY = Number(photo.offsetY);
+  const zoom = Number(photo.zoom);
+  return {
+    ...(typeof photo.id === 'string' ? { id: photo.id } : {}),
+    dataUrl: photo.dataUrl,
+    offsetX: Number.isFinite(offsetX) ? Math.max(-1, Math.min(1, offsetX)) : 0,
+    offsetY: Number.isFinite(offsetY) ? Math.max(-1, Math.min(1, offsetY)) : 0,
+    zoom: Number.isFinite(zoom) ? Math.max(1, Math.min(2.2, zoom)) : 1
+  };
+}
+
+function validateLoadedDraft(parsed) {
+  if (!isPlainObject(parsed)) return null;
+  const validTypes = ['A', 'B', 'C', 'D', 'E'];
+  if (!validTypes.includes(parsed.type)) return null;
+
+  const clean = {
+    type: parsed.type,
+    updatedAt: Number.isFinite(Number(parsed.updatedAt)) ? Number(parsed.updatedAt) : Date.now()
+  };
+
+  if (parsed.type === 'A') {
+    if (!isPlainObject(parsed.typeA)) return null;
+    const a = { ...parsed.typeA };
+    a.step = clampStep(a.step, 5);
+    a.closedOverrides = isPlainObject(a.closedOverrides) ? a.closedOverrides : {};
+    a.events = isPlainObject(a.events) ? a.events : {};
+    a.specialDays = isPlainObject(a.specialDays) ? a.specialDays : {};
+    if (typeof a.customBgDataUrl !== 'string' || (a.customBgDataUrl && !a.customBgDataUrl.startsWith('data:image/'))) {
+      a.customBgDataUrl = '';
+      if (a.bgMode === 'custom') a.bgMode = 'preset';
+    }
+    clean.typeA = a;
+  } else if (parsed.type === 'B') {
+    if (!isPlainObject(parsed.typeB)) return null;
+    const b = { ...parsed.typeB };
+    b.step = clampStep(b.step, 4);
+    b.photos = Array.isArray(b.photos)
+      ? b.photos.map(sanitizePhotoItem).filter(Boolean)
+      : [];
+    const maxIdx = Math.max(0, b.photos.length - 1);
+    b.activePhotoIndex = Math.max(0, Math.min(maxIdx, Number(b.activePhotoIndex) || 0));
+    b.resultIndex = Math.max(0, Math.min(maxIdx, Number(b.resultIndex) || 0));
+    clean.typeB = b;
+  } else if (parsed.type === 'C') {
+    if (!isPlainObject(parsed.typeC)) return null;
+    const c = { ...parsed.typeC };
+    c.step = clampStep(c.step, 3);
+    clean.typeC = c;
+  } else if (parsed.type === 'D') {
+    if (!isPlainObject(parsed.typeD)) return null;
+    const d = { ...parsed.typeD };
+    d.step = clampStep(d.step, 4);
+    d.photo = sanitizePhotoItem(d.photo);
+    clean.typeD = d;
+  } else if (parsed.type === 'E') {
+    if (!isPlainObject(parsed.typeE)) return null;
+    const e = { ...parsed.typeE };
+    e.step = clampStep(e.step, 4);
+    e.photo = sanitizePhotoItem(e.photo);
+    clean.typeE = e;
+  }
+
+  return clean;
+}
+
 export function loadInstallGuideDismissed() {
   try {
     return localStorage.getItem(INSTALL_GUIDE_KEY) === '1';
@@ -42,23 +136,37 @@ export function saveInstallGuideDismissed(dismissed) {
 export function loadSettings() {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return { ...DEFAULT_SETTINGS };
+    if (!raw) return { ...DEFAULT_SETTINGS, regularEvents: [...DEFAULT_SETTINGS.regularEvents] };
     const parsed = JSON.parse(raw);
+    if (!isPlainObject(parsed)) {
+      safeRemoveItem(SETTINGS_KEY);
+      return { ...DEFAULT_SETTINGS, regularEvents: [...DEFAULT_SETTINGS.regularEvents] };
+    }
+    const events = Array.isArray(parsed.regularEvents)
+      ? parsed.regularEvents.filter((v) => typeof v === 'string' && v.trim().length > 0)
+      : [];
     return {
       ...DEFAULT_SETTINGS,
-      ...parsed,
-      regularEvents: Array.isArray(parsed.regularEvents) && parsed.regularEvents.length > 0
-        ? parsed.regularEvents
-        : [...DEFAULT_SETTINGS.regularEvents]
+      storeNameEn: safeString(parsed.storeNameEn, DEFAULT_SETTINGS.storeNameEn) || DEFAULT_SETTINGS.storeNameEn,
+      storeNameJp: safeString(parsed.storeNameJp, DEFAULT_SETTINGS.storeNameJp) || DEFAULT_SETTINGS.storeNameJp,
+      instagramHandle: safeString(parsed.instagramHandle, DEFAULT_SETTINGS.instagramHandle) || DEFAULT_SETTINGS.instagramHandle,
+      hours: safeString(parsed.hours, DEFAULT_SETTINGS.hours) || DEFAULT_SETTINGS.hours,
+      closedDaysText: safeString(parsed.closedDaysText, DEFAULT_SETTINGS.closedDaysText) || DEFAULT_SETTINGS.closedDaysText,
+      address: safeString(parsed.address, DEFAULT_SETTINGS.address) || DEFAULT_SETTINGS.address,
+      phone: safeString(parsed.phone, DEFAULT_SETTINGS.phone) || DEFAULT_SETTINGS.phone,
+      gemUrl: safeString(parsed.gemUrl, DEFAULT_SETTINGS.gemUrl),
+      fontScale: parsed.fontScale === 'large' ? 'large' : 'normal',
+      regularEvents: events.length > 0 ? events : [...DEFAULT_SETTINGS.regularEvents]
     };
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    safeRemoveItem(SETTINGS_KEY);
+    return { ...DEFAULT_SETTINGS, regularEvents: [...DEFAULT_SETTINGS.regularEvents] };
   }
 }
 
 export function saveSettings(settings) {
   try {
-    const merged = { ...DEFAULT_SETTINGS, ...settings };
+    const merged = { ...DEFAULT_SETTINGS, ...(isPlainObject(settings) ? settings : {}) };
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged));
     return true;
   } catch {
@@ -77,8 +185,15 @@ export function resetSettings() {
 
 export function loadWomanIllustration() {
   try {
-    return localStorage.getItem(ILLUSTRATION_KEY) || '';
+    const raw = localStorage.getItem(ILLUSTRATION_KEY) || '';
+    if (!raw) return '';
+    if (typeof raw !== 'string' || !raw.startsWith('data:image/')) {
+      safeRemoveItem(ILLUSTRATION_KEY);
+      return '';
+    }
+    return raw;
   } catch {
+    safeRemoveItem(ILLUSTRATION_KEY);
     return '';
   }
 }
@@ -101,25 +216,41 @@ export function loadDraft() {
     const raw = localStorage.getItem(DRAFT_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (!parsed || !parsed.type) return null;
-    return parsed;
+    const validated = validateLoadedDraft(parsed);
+    if (!validated) {
+      safeRemoveItem(DRAFT_KEY);
+      return null;
+    }
+    return validated;
   } catch {
+    safeRemoveItem(DRAFT_KEY);
     return null;
   }
 }
 
 export function saveDraft(draft) {
+  if (!isPlainObject(draft)) return false;
   try {
-    if (!draft) return false;
     // Strip large binary photo data URLs if needed to stay safely within localStorage quota
-    const safeDraft = sanitizeDraftForStorage(draft);
+    const safeDraft = sanitizeDraftForStorage(draft, false);
     localStorage.setItem(DRAFT_KEY, JSON.stringify({
       ...safeDraft,
       updatedAt: Date.now()
     }));
     return true;
   } catch {
-    return false;
+    // Fallback on QuotaExceededError: strip all photo data URLs so text & step state still survive
+    try {
+      const textOnlyDraft = sanitizeDraftForStorage(draft, true);
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({
+        ...textOnlyDraft,
+        updatedAt: Date.now()
+      }));
+      return true;
+    } catch {
+      safeRemoveItem(DRAFT_KEY);
+      return false;
+    }
   }
 }
 
@@ -132,24 +263,32 @@ export function clearDraft() {
   }
 }
 
-function sanitizeDraftForStorage(draft) {
+function sanitizeDraftForStorage(draft, stripAllImages = false) {
   const copy = JSON.parse(JSON.stringify(draft));
   // Avoid storing oversized custom background images in draft (> 350KB)
-  if (copy.typeA && copy.typeA.customBgDataUrl && copy.typeA.customBgDataUrl.length > 350000) {
-    copy.typeA.customBgDataUrl = '';
-    copy.typeA.customBgOmitted = true;
+  if (copy.typeA && copy.typeA.customBgDataUrl) {
+    if (stripAllImages || copy.typeA.customBgDataUrl.length > 350000) {
+      copy.typeA.customBgDataUrl = '';
+      copy.typeA.customBgOmitted = true;
+    }
   }
   // Avoid storing raw multi-MB photos from Type B in localStorage draft
   if (copy.typeB && Array.isArray(copy.typeB.photos)) {
-    copy.typeB.photos = copy.typeB.photos
-      .filter((p) => p && typeof p.dataUrl === 'string' && p.dataUrl.length <= 250000)
-      .slice(0, 3);
+    copy.typeB.photos = stripAllImages
+      ? []
+      : copy.typeB.photos
+          .filter((p) => p && typeof p.dataUrl === 'string' && p.dataUrl.length <= 250000)
+          .slice(0, 3);
   }
-  if (copy.typeD && copy.typeD.photo && typeof copy.typeD.photo.dataUrl === 'string' && copy.typeD.photo.dataUrl.length > 250000) {
-    copy.typeD.photo = null;
+  if (copy.typeD && copy.typeD.photo && typeof copy.typeD.photo.dataUrl === 'string') {
+    if (stripAllImages || copy.typeD.photo.dataUrl.length > 250000) {
+      copy.typeD.photo = null;
+    }
   }
-  if (copy.typeE && copy.typeE.photo && typeof copy.typeE.photo.dataUrl === 'string' && copy.typeE.photo.dataUrl.length > 250000) {
-    copy.typeE.photo = null;
+  if (copy.typeE && copy.typeE.photo && typeof copy.typeE.photo.dataUrl === 'string') {
+    if (stripAllImages || copy.typeE.photo.dataUrl.length > 250000) {
+      copy.typeE.photo = null;
+    }
   }
   return copy;
 }
@@ -175,6 +314,10 @@ export function compressImageFile(file, maxDimension = 1400, outputType = 'image
         canvas.width = targetW;
         canvas.height = targetH;
         const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('画像の描画準備に失敗しました'));
+          return;
+        }
         ctx.drawImage(img, 0, 0, targetW, targetH);
 
         try {

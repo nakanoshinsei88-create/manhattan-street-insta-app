@@ -1,5 +1,5 @@
 // Lightweight Service Worker for Manhattan Street Instagram App
-const ASSET_VERSION = 'v12';
+const ASSET_VERSION = 'v13';
 const CACHE_NAME = `ms-insta-app-${ASSET_VERSION}`;
 const FONT_CACHE_NAME = 'ms-insta-fonts-v1';
 const APP_SHELL = [
@@ -33,11 +33,13 @@ self.addEventListener('install', (event) => {
     caches.open(CACHE_NAME).then((cache) =>
       Promise.all(
         APP_SHELL.map((url) =>
-          fetch(new Request(url, { cache: 'reload' })).then((res) => {
-            if (res && res.ok) {
-              return cache.put(url, res);
-            }
-          })
+          fetch(new Request(url, { cache: 'reload' }))
+            .then((res) => {
+              if (res && res.ok) {
+                return cache.put(url, res);
+              }
+            })
+            .catch(() => {})
         )
       )
     ).then(() => self.skipWaiting())
@@ -72,7 +74,7 @@ self.addEventListener('fetch', (event) => {
               }
               return res;
             })
-            .catch(() => cached);
+            .catch(() => cached || Response.error());
           return cached || networkFetch;
         })
       )
@@ -94,10 +96,13 @@ self.addEventListener('fetch', (event) => {
       .catch(async () => {
         const cached = await caches.match(event.request);
         if (cached) return cached;
+        const looseCached = await caches.match(event.request, { ignoreSearch: true });
+        if (looseCached) return looseCached;
         if (event.request.mode === 'navigate') {
-          return caches.match('./index.html');
+          const shell = (await caches.match('./index.html')) || (await caches.match('./'));
+          if (shell) return shell;
         }
-        return undefined;
+        return Response.error();
       })
   );
 });

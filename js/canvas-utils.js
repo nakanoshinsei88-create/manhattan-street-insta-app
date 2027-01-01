@@ -8,6 +8,30 @@ export const FONT_STACKS = {
   hand: '"Yomogi", "Klee One", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif'
 };
 
+/**
+ * Safely allocate/reset a 2D canvas context, recovering from mobile GPU context eviction.
+ */
+export function getSafeCanvasContext(canvas, width, height) {
+  if (!canvas || typeof canvas.getContext !== 'function') return null;
+  try {
+    let ctx = canvas.getContext('2d');
+    if (ctx && typeof ctx.isContextLost === 'function' && ctx.isContextLost()) {
+      canvas.width = 1;
+      canvas.height = 1;
+    }
+    canvas.width = width;
+    canvas.height = height;
+    ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    if (typeof ctx.isContextLost === 'function' && ctx.isContextLost()) {
+      return null;
+    }
+    return ctx;
+  } catch {
+    return null;
+  }
+}
+
 export async function ensureCanvasFonts() {
   if (typeof document === 'undefined' || !document.fonts || !document.fonts.ready) return;
 

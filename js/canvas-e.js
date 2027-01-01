@@ -2,22 +2,23 @@
 
 import {
   FONT_STACKS,
+  getSafeCanvasContext,
   ensureCanvasFonts,
   loadImage,
   drawImageCover,
   drawPhotoFallbackPlaceholder,
   fitTextToBox
-} from './canvas-utils.js?v=v12';
+} from './canvas-utils.js?v=v13';
 
 export const TYPE_E_WIDTH = 1080;
 export const TYPE_E_HEIGHT = 1350;
 
 export async function renderMusicPhotoCanvas(canvas, photoItem, state, showOverlay = true) {
+  if (!canvas) return;
   await ensureCanvasFonts();
 
-  canvas.width = TYPE_E_WIDTH;
-  canvas.height = TYPE_E_HEIGHT;
-  const ctx = canvas.getContext('2d');
+  const ctx = getSafeCanvasContext(canvas, TYPE_E_WIDTH, TYPE_E_HEIGHT);
+  if (!ctx) return;
 
   ctx.fillStyle = '#141416';
   ctx.fillRect(0, 0, TYPE_E_WIDTH, TYPE_E_HEIGHT);

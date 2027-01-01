@@ -1,7 +1,7 @@
 // Type C: Notice / Temporary Closure Canvas Renderer (1080 x 1350 PNG)
 
-import { formatDateRangeJP, formatSlashDateJP } from './holidays.js?v=v12';
-import { FONT_STACKS, ensureCanvasFonts, loadImage, drawRoundedRect, wrapTextLines, fitTextToBox } from './canvas-utils.js?v=v12';
+import { formatDateRangeJP, formatSlashDateJP } from './holidays.js?v=v13';
+import { FONT_STACKS, getSafeCanvasContext, ensureCanvasFonts, loadImage, drawRoundedRect, wrapTextLines, fitTextToBox } from './canvas-utils.js?v=v13';
 
 export const TYPE_C_WIDTH = 1080;
 export const TYPE_C_HEIGHT = 1350;
@@ -94,11 +94,11 @@ function drawPlaceholderWoman(ctx, rightX, bottomY) {
 }
 
 export async function renderNoticeCanvas(canvas, state, settings, womanIllustrationDataUrl) {
+  if (!canvas) return;
   await ensureCanvasFonts();
 
-  canvas.width = TYPE_C_WIDTH;
-  canvas.height = TYPE_C_HEIGHT;
-  const ctx = canvas.getContext('2d');
+  const ctx = getSafeCanvasContext(canvas, TYPE_C_WIDTH, TYPE_C_HEIGHT);
+  if (!ctx) return;
 
   // 1. Beige paper background
   drawBeigePaperTexture(ctx, TYPE_C_WIDTH, TYPE_C_HEIGHT);

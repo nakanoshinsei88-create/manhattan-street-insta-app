@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Great+Vibes&family=Noto+Sans+JP:wght@400;500;700&family=Playfair+Display:wght@600;700&family=Shippori+Mincho:wght@500;700&family=Yomogi&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/styles.css?v=v10">
+  <link rel="stylesheet" href="./css/styles.css?v=v11">
 </head>
 <body>
   <div class="app-shell">
@@ -272,17 +272,24 @@
           </div>
         </div>
 
-        <!-- Step A5: Preview, Save & Captions -->
+        <!-- Step A5: Preview, Save & 4-Step Posting Flow -->
         <div class="step-panel" data-a-step="5">
-          <div class="card preview-card">
-            <p class="field-label">できあがり確認</p>
+          <div id="a-step1-card" class="card preview-card workflow-step-card workflow-step-save">
+            <div class="workflow-step-head">
+              <span class="workflow-step-num" aria-hidden="true">1</span>
+              <div class="workflow-step-title-wrap">
+                <h3 class="workflow-step-title">写真アプリに保存</h3>
+                <span id="a-step1-done" class="step-done-badge is-hidden">✓ 保存済み</span>
+              </div>
+            </div>
+            <p class="field-help">まずは、できあがった画像をスマホの写真アプリに保存しましょう。</p>
             <div class="canvas-frame ratio-4-5">
               <canvas id="canvas-a" aria-hidden="true"></canvas>
               <img id="preview-img-a" class="canvas-preview-img is-hidden" width="1080" height="1350" alt="できあがった月間営業カレンダー画像">
             </div>
-            <p class="longpress-hint">※ 上の写真を長押し（長く押す）しても「写真」に保存できます</p>
+            <p class="longpress-hint">※ 上の画像を長押し（長く押す）しても写真アプリに保存できます</p>
             <button type="button" id="a-save-image" class="btn btn-save mt-md">
-              この写真をスマホに保存する
+              画像をスマホに保存する
             </button>
             <p id="a-save-hint" class="save-method-hint is-hidden"></p>
             <p id="a-save-feedback" class="feedback-msg is-hidden" role="status"></p>
@@ -290,7 +297,7 @@
           </div>
 
           <div id="a-december-caption-note" class="december-note-card is-hidden">
-            <strong>12月の特別なお知らせ：</strong>下の文章には、年末のご挨拶と年末年始のお休み案内を盛り込んだ丁寧な長文を自動で作りました。
+            <strong>12月の特別なお知らせ：</strong>②のGemini用指示文には、年末のご挨拶と年末年始のお休み案内が自動で入っています。
           </div>
 
           <div id="a-caption-area" class="caption-area"></div>
@@ -396,10 +403,17 @@
           </div>
         </div>
 
-        <!-- Step B4: Preview, Save & Captions -->
+        <!-- Step B4: Preview, Save & 4-Step Posting Flow -->
         <div class="step-panel" data-b-step="4">
-          <div class="card preview-card">
-            <p class="field-label">できあがり確認</p>
+          <div id="b-step1-card" class="card preview-card workflow-step-card workflow-step-save">
+            <div class="workflow-step-head">
+              <span class="workflow-step-num" aria-hidden="true">1</span>
+              <div class="workflow-step-title-wrap">
+                <h3 class="workflow-step-title">写真アプリに保存</h3>
+                <span id="b-step1-done" class="step-done-badge is-hidden">✓ 保存済み</span>
+              </div>
+            </div>
+            <p class="field-help">まずは、できあがった画像をスマホの写真アプリに保存しましょう。</p>
             <div id="b-result-pager" class="result-pager is-hidden">
               <button type="button" id="b-res-prev" class="btn btn-secondary btn-compact">◀ まえ</button>
               <span id="b-res-counter" class="pager-count">1 / 1</span>
@@ -409,12 +423,12 @@
               <canvas id="canvas-b" aria-hidden="true"></canvas>
               <img id="preview-img-b" class="canvas-preview-img is-hidden" width="1080" height="1350" alt="できあがったイベント写真">
             </div>
-            <p class="longpress-hint">※ 上の写真を長押し（長く押す）しても「写真」に保存できます</p>
+            <p class="longpress-hint">※ 上の画像を長押し（長く押す）しても写真アプリに保存できます</p>
             <button type="button" id="b-save-current" class="btn btn-save mt-md">
-              この写真をスマホに保存する
+              画像をスマホに保存する
             </button>
             <button type="button" id="b-save-all" class="btn btn-secondary mt-sm is-hidden">
-              すべての写真を順番に保存する
+              すべての画像を順番に保存する
             </button>
             <p id="b-save-hint" class="save-method-hint is-hidden"></p>
             <p id="b-save-feedback" class="feedback-msg is-hidden" role="status"></p>
@@ -493,17 +507,24 @@
           </div>
         </div>
 
-        <!-- Step C3: Preview, Save & Captions -->
+        <!-- Step C3: Preview, Save & 4-Step Posting Flow -->
         <div class="step-panel" data-c-step="3">
-          <div class="card preview-card">
-            <p class="field-label">できあがり確認</p>
+          <div id="c-step1-card" class="card preview-card workflow-step-card workflow-step-save">
+            <div class="workflow-step-head">
+              <span class="workflow-step-num" aria-hidden="true">1</span>
+              <div class="workflow-step-title-wrap">
+                <h3 class="workflow-step-title">写真アプリに保存</h3>
+                <span id="c-step1-done" class="step-done-badge is-hidden">✓ 保存済み</span>
+              </div>
+            </div>
+            <p class="field-help">まずは、できあがった画像をスマホの写真アプリに保存しましょう。</p>
             <div class="canvas-frame ratio-4-5">
               <canvas id="canvas-c" aria-hidden="true"></canvas>
               <img id="preview-img-c" class="canvas-preview-img is-hidden" width="1080" height="1350" alt="できあがったお知らせ画像">
             </div>
-            <p class="longpress-hint">※ 上の写真を長押し（長く押す）しても「写真」に保存できます</p>
+            <p class="longpress-hint">※ 上の画像を長押し（長く押す）しても写真アプリに保存できます</p>
             <button type="button" id="c-save-image" class="btn btn-save mt-md">
-              この写真をスマホに保存する
+              画像をスマホに保存する
             </button>
             <p id="c-save-hint" class="save-method-hint is-hidden"></p>
             <p id="c-save-feedback" class="feedback-msg is-hidden" role="status"></p>
@@ -590,17 +611,24 @@
           </div>
         </div>
 
-        <!-- Step D4: Preview, Save & Captions -->
+        <!-- Step D4: Preview, Save & 4-Step Posting Flow -->
         <div class="step-panel" data-d-step="4">
-          <div class="card preview-card">
-            <p class="field-label">できあがり確認</p>
+          <div id="d-step1-card" class="card preview-card workflow-step-card workflow-step-save">
+            <div class="workflow-step-head">
+              <span class="workflow-step-num" aria-hidden="true">1</span>
+              <div class="workflow-step-title-wrap">
+                <h3 class="workflow-step-title">写真アプリに保存</h3>
+                <span id="d-step1-done" class="step-done-badge is-hidden">✓ 保存済み</span>
+              </div>
+            </div>
+            <p class="field-help">まずは、できあがった画像をスマホの写真アプリに保存しましょう。</p>
             <div class="canvas-frame ratio-4-5">
               <canvas id="canvas-d" aria-hidden="true"></canvas>
               <img id="preview-img-d" class="canvas-preview-img is-hidden" width="1080" height="1350" alt="できあがったお酒紹介画像">
             </div>
-            <p class="longpress-hint">※ 上の写真を長押し（長く押す）しても「写真」に保存できます</p>
+            <p class="longpress-hint">※ 上の画像を長押し（長く押す）しても写真アプリに保存できます</p>
             <button type="button" id="d-save-image" class="btn btn-save mt-md">
-              この写真をスマホに保存する
+              画像をスマホに保存する
             </button>
             <p id="d-save-hint" class="save-method-hint is-hidden"></p>
             <p id="d-save-feedback" class="feedback-msg is-hidden" role="status"></p>
@@ -688,17 +716,24 @@
           </div>
         </div>
 
-        <!-- Step E4: Preview, Save & Captions -->
+        <!-- Step E4: Preview, Save & 4-Step Posting Flow -->
         <div class="step-panel" data-e-step="4">
-          <div class="card preview-card">
-            <p class="field-label">できあがり確認</p>
+          <div id="e-step1-card" class="card preview-card workflow-step-card workflow-step-save">
+            <div class="workflow-step-head">
+              <span class="workflow-step-num" aria-hidden="true">1</span>
+              <div class="workflow-step-title-wrap">
+                <h3 class="workflow-step-title">写真アプリに保存</h3>
+                <span id="e-step1-done" class="step-done-badge is-hidden">✓ 保存済み</span>
+              </div>
+            </div>
+            <p class="field-help">まずは、できあがった画像をスマホの写真アプリに保存しましょう。</p>
             <div class="canvas-frame ratio-4-5">
               <canvas id="canvas-e" aria-hidden="true"></canvas>
               <img id="preview-img-e" class="canvas-preview-img is-hidden" width="1080" height="1350" alt="できあがったジャズ・音楽紹介画像">
             </div>
-            <p class="longpress-hint">※ 上の写真を長押し（長く押す）しても「写真」に保存できます</p>
+            <p class="longpress-hint">※ 上の画像を長押し（長く押す）しても写真アプリに保存できます</p>
             <button type="button" id="e-save-image" class="btn btn-save mt-md">
-              この写真をスマホに保存する
+              画像をスマホに保存する
             </button>
             <p id="e-save-hint" class="save-method-hint is-hidden"></p>
             <p id="e-save-feedback" class="feedback-msg is-hidden" role="status"></p>
@@ -905,6 +940,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="./js/app.js?v=v10"></script>
+  <script type="module" src="./js/app.js?v=v11"></script>
 </body>
 </html>

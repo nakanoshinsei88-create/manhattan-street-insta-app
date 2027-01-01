@@ -14,7 +14,7 @@ import {
   loadInstallGuideDismissed,
   saveInstallGuideDismissed,
   DEFAULT_SETTINGS
-} from './store.js?v=v10';
+} from './store.js?v=v11';
 import {
   ENGLISH_MONTHS,
   getJapaneseHolidaysForYear,
@@ -24,21 +24,14 @@ import {
   formatMonthDayJP,
   getNextMonthYearMonth,
   getTodayDateKey
-} from './holidays.js?v=v10';
-import { SEASONAL_META } from './backgrounds.js?v=v10';
-import {
-  generateCaptionTypeA,
-  generateCaptionTypeB,
-  generateCaptionTypeC,
-  generateCaptionTypeD,
-  generateCaptionTypeE,
-  generateGeminiPrompt
-} from './captions.js?v=v10';
-import { renderCalendarCanvas } from './canvas-a.js?v=v10';
-import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js?v=v10';
-import { renderNoticeCanvas } from './canvas-c.js?v=v10';
-import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js?v=v10';
-import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js?v=v10';
+} from './holidays.js?v=v11';
+import { SEASONAL_META } from './backgrounds.js?v=v11';
+import { generateGeminiPrompt } from './captions.js?v=v11';
+import { renderCalendarCanvas } from './canvas-a.js?v=v11';
+import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js?v=v11';
+import { renderNoticeCanvas } from './canvas-c.js?v=v11';
+import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js?v=v11';
+import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js?v=v11';
 
 // ==================== App State ====================
 
@@ -314,25 +307,42 @@ async function syncPreviewImageAndCache(typeKey, canvas, imgId, filename, mimeTy
   return file;
 }
 
+function resetStep1DoneState(prefix) {
+  const card = $(`${prefix}-step1-card`);
+  const badge = $(`${prefix}-step1-done`);
+  if (card) card.classList.remove('is-step-done');
+  if (badge) badge.classList.add('is-hidden');
+}
+
+function markStep1DoneState(prefix) {
+  const card = $(`${prefix}-step1-card`);
+  const badge = $(`${prefix}-step1-done`);
+  if (card) card.classList.add('is-step-done');
+  if (badge) badge.classList.remove('is-hidden');
+}
+
 function configurePrimarySaveUI(btnId, hintId, { allBtnId = null, totalCount = 1 } = {}) {
+  const prefix = btnId.split('-')[0];
+  resetStep1DoneState(prefix);
+
   const btn = $(btnId);
   const hint = $(hintId);
   const allBtn = allBtnId ? $(allBtnId) : null;
   const iosShare = prefersShareSheetSave();
 
   if (btn) {
-    btn.textContent = iosShare ? '「写真」アプリに保存する' : 'この写真をスマホに保存する';
+    btn.textContent = iosShare ? '画像を写真アプリに保存する' : '画像をスマホに保存する';
   }
   if (allBtn) {
     allBtn.textContent = iosShare
-      ? 'すべての写真をまとめて「写真」に保存する'
-      : 'すべての写真を順番に保存する';
+      ? 'すべての画像をまとめて保存する'
+      : 'すべての画像を順番に保存する';
   }
   if (hint) {
     if (iosShare) {
       hint.textContent = totalCount > 1
-        ? '押して出た画面の「画像を保存」（複数枚のときは「〇枚の画像を保存」）をえらぶと、iPhoneの「写真」アプリに入ります。'
-        : '押して出た画面の「画像を保存」をえらぶと、iPhoneの「写真」アプリに入ります。';
+        ? '押して出た画面の「画像を保存」（複数枚のときは「〇枚の画像を保存」）をえらぶと、iPhoneの写真アプリに入ります。'
+        : '押して出た画面の「画像を保存」をえらぶと、iPhoneの写真アプリに入ります。';
       hint.classList.remove('is-hidden');
     } else {
       hint.textContent = '';
@@ -361,7 +371,7 @@ async function saveSinglePhotoSmart({
     if (file) {
       try {
         await navigator.share({ files: [file] });
-        showMessage(feedbackEl, '保存メニューをひらきました！「画像を保存」を押すと、iPhoneの「写真」アプリに入ります。');
+        showMessage(feedbackEl, '✓ 保存しました！メニューの「画像を保存」を押したら、下の「② Geminiに文章を作ってもらう」へ進んでください。');
         markAfterSaveGuideSaved(nextStepsId);
         return;
       } catch (err) {
@@ -371,89 +381,34 @@ async function saveSinglePhotoSmart({
     // Fallback if share sheet was unavailable or blocked
     if (ensureRenderedFn) await ensureRenderedFn();
     await downloadCanvasImage(canvas, filename, mimeType, quality);
-    showMessage(feedbackEl, `「${filename}」を保存しました。「写真」アプリに入れたいときは、上の写真を長押しして「写真に保存」も使えます。`);
+    showMessage(feedbackEl, '✓ 保存しました！写真アプリに入れたいときは、上の画像を長押しして「写真に保存」も使えます。');
     markAfterSaveGuideSaved(nextStepsId);
     return;
   }
 
   if (ensureRenderedFn) await ensureRenderedFn();
   await downloadCanvasImage(canvas, filename, mimeType, quality);
-  showMessage(feedbackEl, `「${filename}」をスマホに保存しました！下の「保存したあとの流れ」も確認してください。`);
+  showMessage(feedbackEl, '✓ 保存しました！次は下の「② Geminiに文章を作ってもらう」へ進んでください。');
   markAfterSaveGuideSaved(nextStepsId);
 }
 
-function renderAfterSaveGuide(containerId, { getCurrentFile, allowAllShare = false, getAllFiles = null, downloadFallbackFn = null }) {
+function renderAfterSaveGuide(containerId, { downloadFallbackFn = null } = {}) {
   const box = $(containerId);
   if (!box) return;
-  box.classList.remove('is-saved-highlight');
 
-  const showShare = canShareImageFiles();
   const iosShare = prefersShareSheetSave();
   box.innerHTML = `
-    <p class="next-steps-title">保存したあとの流れ</p>
-    ${showShare ? `
-      <button type="button" class="btn btn-share js-share-photo">LINEや他のアプリに写真を送る</button>
-      <p class="next-steps-note">${iosShare
-        ? '※LINEで送りたいときや、もう一度「画像を保存」を出したいときにも使えます。'
-        : '※InstagramやLINEに直接送りたいときは、こちらからも送れます。'}</p>
-      ${allowAllShare ? '<button type="button" class="btn btn-secondary mt-sm js-share-all-photos">すべての写真をまとめてLINEなどで送る</button>' : ''}
-      <p class="feedback-msg is-hidden js-share-feedback" role="status"></p>
-    ` : ''}
     ${iosShare && downloadFallbackFn ? `
-      <button type="button" class="btn btn-text mt-sm js-download-fallback">「ファイル」アプリにダウンロード保存する</button>
+      <button type="button" class="btn btn-text js-download-fallback">「ファイル」アプリにダウンロード保存する</button>
     ` : ''}
     <details class="guide-details js-where-details">
       <summary>保存した写真はどこに入る？（iPhone・Android）</summary>
       <div class="guide-details-body">
-        <p><strong>iPhoneの方：</strong>上の緑の「『写真』アプリに保存する」ボタンを押して、出てきた画面の<strong>「画像を保存」</strong>をえらぶと、そのまま「写真」アプリに入ります。また、<strong>上の写真を長押し（長く押す）→「写真に保存」</strong>でもそのまま入れられます。（「ファイルにダウンロード保存」を使った場合は、「ファイル」アプリ内の「ダウンロード」に入ります）</p>
-        <p><strong>Androidの方：</strong>上の緑のボタンを押すと「ダウンロード」に保存され、そのまま「写真（フォト／ギャラリー）」やInstagramの写真一覧に表示されます。上の写真を長押ししても保存できます。</p>
+        <p><strong>iPhoneの方：</strong>上の緑のボタンを押して、出てきた画面の<strong>「画像を保存」</strong>をえらぶと写真アプリに入ります。また、<strong>上の画像を長押し→「写真に保存」</strong>でもそのまま入れられます。</p>
+        <p><strong>Androidの方：</strong>上の緑のボタンを押すと「ダウンロード」に保存され、そのまま写真アプリ（フォト／ギャラリー）に表示されます。</p>
       </div>
     </details>
-    <div class="mt-md">
-      <p class="field-label">Instagramに投稿する手順</p>
-      <ol class="guide-steps">
-        <li>下の「文章」をコピーする</li>
-        <li>下の「Instagramを開く」を押す</li>
-        <li>「＋」から保存した写真をえらび、文章を貼り付ける</li>
-      </ol>
-      <a href="https://www.instagram.com/" target="_blank" rel="noopener" class="btn btn-instagram">Instagramを開く</a>
-      <p class="next-steps-note">※Instagramアプリが入っているスマホでは、そのままアプリが開きます。</p>
-    </div>
   `;
-
-  if (showShare) {
-    const shareFeedback = box.querySelector('.js-share-feedback');
-    const runShare = async (loadFilesFn) => {
-      hideMessage(shareFeedback);
-      try {
-        const files = (await loadFilesFn()).filter(Boolean);
-        if (!files.length) {
-          showMessage(shareFeedback, '写真の準備ができませんでした。上の写真を長押しして保存してください。');
-          return;
-        }
-        if (navigator.canShare && !navigator.canShare({ files })) {
-          showMessage(shareFeedback, 'お使いの画面からは直接送れないため、上の保存ボタンまたは写真の長押しをお使いください。');
-          return;
-        }
-        await navigator.share({ files });
-        showMessage(shareFeedback, '送る画面をひらきました！LINEや「画像を保存」をえらべます。');
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-        showMessage(shareFeedback, '送る画面をひらけませんでした。上の写真を長押しして「写真に保存」をお試しください。');
-      }
-    };
-
-    box.querySelector('.js-share-photo').addEventListener('click', () => {
-      runShare(async () => [await getCurrentFile()]);
-    });
-
-    const allBtn = box.querySelector('.js-share-all-photos');
-    if (allBtn && getAllFiles) {
-      allBtn.addEventListener('click', () => {
-        runShare(getAllFiles);
-      });
-    }
-  }
 
   const dlFallbackBtn = box.querySelector('.js-download-fallback');
   if (dlFallbackBtn && downloadFallbackFn) {
@@ -464,11 +419,8 @@ function renderAfterSaveGuide(containerId, { getCurrentFile, allowAllShare = fal
 }
 
 function markAfterSaveGuideSaved(containerId) {
-  const box = $(containerId);
-  if (!box) return;
-  box.classList.add('is-saved-highlight');
-  const details = box.querySelector('.js-where-details');
-  if (details) details.open = true;
+  const prefix = String(containerId || '').split('-')[0];
+  if (prefix) markStep1DoneState(prefix);
 }
 
 function persistCurrentDraft() {
@@ -618,28 +570,31 @@ function refreshHomeView() {
   banner.classList.remove('is-hidden');
 }
 
-// ==================== Shared Caption + Gemini Section ====================
+// ==================== Shared 4-Step Posting Workflow (Steps 2, 3, 4) ====================
 
-function renderCaptionWidget(containerId, type, getStateFn, getAutoCaptionFn) {
+function renderCaptionWidget(containerId, type, getStateFn) {
   const container = $(containerId);
   const state = getStateFn();
-  if (!state.captionDraft) {
-    state.captionDraft = getAutoCaptionFn(state, settings);
-  }
   const geminiPrompt = generateGeminiPrompt(type, state, settings);
   const geminiUrl = (settings.gemUrl && settings.gemUrl.trim()) || 'https://gemini.google.com/app';
 
   container.innerHTML = '';
 
-  // Method 2: Gemini (Recommended)
+  // Step 2: Gemini
   const geminiCard = document.createElement('div');
-  geminiCard.className = 'card gemini-card';
+  geminiCard.className = 'card workflow-step-card workflow-step-gemini';
   geminiCard.innerHTML = `
-    <p class="field-label">方法2：Geminiに自然な文章を作ってもらう（おすすめ）</p>
-    <p class="field-help">入力した内容とお店のルールをまとめてコピーし、Geminiをひらきます。</p>
+    <div class="workflow-step-head">
+      <span class="workflow-step-num" aria-hidden="true">2</span>
+      <div class="workflow-step-title-wrap">
+        <h3 class="workflow-step-title">Geminiに文章を作ってもらう</h3>
+        <span class="step-done-badge is-hidden js-step2-done">✓ コピー済み</span>
+      </div>
+    </div>
+    <p class="field-help">ボタンを押すと指示文がコピーされてGeminiが開きます。入力欄に「ペースト（貼り付け）」して、①で保存した写真を添付して送信してください。</p>
     <button type="button" class="btn btn-gemini js-open-gemini">指示文をコピーしてGeminiを開く</button>
     <div class="gemini-guide-box is-hidden js-gemini-guide" role="status">
-      コピーしました！開いたGeminiの画面で「貼り付け（ペースト）」して、先ほど保存した写真を添付して送信してください。
+      ✓ 指示文をコピーしました！開いたGeminiの入力欄に「ペースト（貼り付け）」して、①で保存した写真を添付して送信してください。
       <div class="mt-sm">
         <a href="${escapeAttr(geminiUrl)}" target="_blank" rel="noopener" class="btn btn-secondary">Geminiが自動で開かないときはここを押す</a>
       </div>
@@ -656,92 +611,54 @@ function renderCaptionWidget(containerId, type, getStateFn, getAutoCaptionFn) {
     geminiCard.querySelector('.js-prompt-preview').textContent = latestPrompt;
     copyTextToClipboard(latestPrompt);
     geminiCard.querySelector('.js-gemini-guide').classList.remove('is-hidden');
+    geminiCard.querySelector('.js-step2-done').classList.remove('is-hidden');
+    geminiCard.classList.add('is-step-done');
     window.open(geminiUrl, '_blank', 'noopener');
   });
 
-  // Method 1: Auto-generated caption
-  const autoCard = document.createElement('div');
-  autoCard.className = 'card';
-  autoCard.innerHTML = `
-    <p class="field-label">方法1：そのまま使える文章をコピーする</p>
-    <p class="field-help">自動で文章を作りました。気になるところがあれば書きかえられます。</p>
-    <textarea class="textarea-input js-caption-textarea" rows="8"></textarea>
-    <p class="char-hint js-caption-char-count"></p>
-    <div class="btn-stack-sm mt-md">
-      <button type="button" class="btn btn-primary js-copy-caption">この文章をコピーする</button>
-      <button type="button" class="btn btn-secondary js-regen-caption">もとの自動文章にもどす</button>
+  // Step 3: MMP Group LINE Double-Check
+  const lineCard = document.createElement('div');
+  lineCard.className = 'card workflow-step-card workflow-step-line';
+  lineCard.innerHTML = `
+    <div class="workflow-step-head">
+      <span class="workflow-step-num" aria-hidden="true">3</span>
+      <div class="workflow-step-title-wrap">
+        <h3 class="workflow-step-title">MMPグループLINEに文章と画像を共有する（ダブルチェック）</h3>
+      </div>
     </div>
-    <p class="feedback-msg is-hidden js-copy-feedback" role="status"></p>
+    <p class="field-help">Geminiが作ってくれた文章をコピーして、MMPグループLINEに「文章」と「①で保存した写真」を送り、仲間に確認してもらいましょう。</p>
+    <a href="https://line.me/R/" target="_blank" rel="noopener" class="btn btn-line js-open-line">LINEを開く</a>
+    <p class="next-steps-note">※LINEが開いたら、MMPグループをえらんで文章と写真を送ってください。</p>
   `;
 
-  const textarea = autoCard.querySelector('.js-caption-textarea');
-  const charCountEl = autoCard.querySelector('.js-caption-char-count');
-  const copyFeedback = autoCard.querySelector('.js-copy-feedback');
-  const updateCharCount = () => {
-    charCountEl.textContent = `いまの文字数：${Array.from(textarea.value).length}文字`;
-  };
-  textarea.value = state.captionDraft;
-  updateCharCount();
-
-  textarea.addEventListener('input', () => {
-    getStateFn().captionDraft = textarea.value;
-    updateCharCount();
-    persistCurrentDraft();
-  });
-
-  autoCard.querySelector('.js-copy-caption').addEventListener('click', () => {
-    copyTextToClipboard(textarea.value);
-    showMessage(copyFeedback, '文章をコピーしました！Instagramの投稿画面に貼り付けてください。');
-  });
-
-  autoCard.querySelector('.js-regen-caption').addEventListener('click', () => {
-    const fresh = getAutoCaptionFn(getStateFn(), settings);
-    getStateFn().captionDraft = fresh;
-    textarea.value = fresh;
-    updateCharCount();
-    persistCurrentDraft();
-    showMessage(copyFeedback, 'もとの自動文章にもどしました。');
-  });
-
-  // Back to Home & Instagram convenience card
-  const doneCard = document.createElement('div');
-  doneCard.className = 'card';
-  const showShare = canUseWebShare();
-  doneCard.innerHTML = `
-    <p class="field-label">仕上げ：Instagramに投稿する</p>
-    <p class="field-help">写真と文章の準備ができたら、下のボタンからInstagramを開いて投稿してください。</p>
-    <div class="btn-stack-sm">
-      <a href="https://www.instagram.com/" target="_blank" rel="noopener" class="btn btn-instagram">Instagramを開く</a>
-      ${showShare ? '<button type="button" class="btn btn-share js-share-caption">作った文章をLINEなどで送る</button>' : ''}
-      <button type="button" class="btn btn-secondary js-finish-home">最初の画面にもどる</button>
+  // Step 4: Instagram Post
+  const instaCard = document.createElement('div');
+  instaCard.className = 'card workflow-step-card workflow-step-instagram';
+  instaCard.innerHTML = `
+    <div class="workflow-step-head">
+      <span class="workflow-step-num" aria-hidden="true">4</span>
+      <div class="workflow-step-title-wrap">
+        <h3 class="workflow-step-title">点検後、Instagramに投稿する</h3>
+      </div>
     </div>
-    <p class="feedback-msg is-hidden js-done-feedback" role="status"></p>
+    <p class="field-help">MMPグループLINEで仲間からOKが出たら、Instagramを開いて写真と文章を投稿しましょう！</p>
+    <a href="https://www.instagram.com/" target="_blank" rel="noopener" class="btn btn-instagram js-open-instagram">Instagramを開く</a>
+    <p class="next-steps-note">※Instagramアプリが入っているスマホでは、そのままアプリが開きます。</p>
   `;
-  if (showShare) {
-    const doneFeedback = doneCard.querySelector('.js-done-feedback');
-    doneCard.querySelector('.js-share-caption').addEventListener('click', async () => {
-      hideMessage(doneFeedback);
-      try {
-        await navigator.share({
-          text: textarea.value,
-          title: settings.storeNameJp || 'Manhattan Street'
-        });
-        showMessage(doneFeedback, '文章を送る画面をひらきました！');
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-        copyTextToClipboard(textarea.value);
-        showMessage(doneFeedback, '送る画面をひらけなかったため、文章をコピーしました。LINEなどに貼り付けてお使いください。');
-      }
-    });
-  }
-  doneCard.querySelector('.js-finish-home').addEventListener('click', () => {
+
+  // Return to Home
+  const finishWrap = document.createElement('div');
+  finishWrap.className = 'mt-sm';
+  finishWrap.innerHTML = '<button type="button" class="btn btn-secondary js-finish-home">最初の画面にもどる</button>';
+  finishWrap.querySelector('.js-finish-home').addEventListener('click', () => {
     clearDraft();
     switchView('home');
   });
 
   container.appendChild(geminiCard);
-  container.appendChild(autoCard);
-  container.appendChild(doneCard);
+  container.appendChild(lineCard);
+  container.appendChild(instaCard);
+  container.appendChild(finishWrap);
 }
 
 function escapeAttr(str) {
@@ -755,7 +672,7 @@ const A_STEP_TITLES = {
   2: '背景と上の文字をえらびます',
   3: 'お休みとイベントを入れます',
   4: '吹き出しと女性キャラクター',
-  5: 'できあがり・保存と文章づくり'
+  5: '保存から投稿まで（4つの手順）'
 };
 
 function renderTypeAView() {
@@ -1139,21 +1056,12 @@ async function renderStepA5() {
   const canvas = $('canvas-a');
   hideMessage($('a-save-feedback'));
   configurePrimarySaveUI('a-save-image', 'a-save-hint');
-  await renderTypeACanvasNow();
   renderAfterSaveGuide('a-next-steps', {
-    getCurrentFile: async () => {
-      const filename = getTypeAFilename();
-      if (preparedPhotoCache.A && preparedPhotoCache.A.filename === filename) {
-        return preparedPhotoCache.A.file;
-      }
-      await renderTypeACanvasNow();
-      return (preparedPhotoCache.A && preparedPhotoCache.A.file) || canvasToFile(canvas, filename, 'image/png');
-    },
     downloadFallbackFn: async () => {
       await renderTypeACanvasNow();
       const filename = getTypeAFilename();
       await downloadCanvasImage(canvas, filename, 'image/png');
-      showMessage($('a-save-feedback'), `「${filename}」を「ファイル」アプリのダウンロードに保存しました。`);
+      showMessage($('a-save-feedback'), `✓ 「${filename}」を「ファイル」アプリのダウンロードに保存しました。`);
       markAfterSaveGuideSaved('a-next-steps');
     }
   });
@@ -1161,7 +1069,8 @@ async function renderStepA5() {
   if (decNote) {
     decNote.classList.toggle('is-hidden', Number(stateA.month) !== 12);
   }
-  renderCaptionWidget('a-caption-area', 'A', () => stateA, generateCaptionTypeA);
+  renderCaptionWidget('a-caption-area', 'A', () => stateA);
+  await renderTypeACanvasNow();
 }
 
 // ==================== TYPE B: EVENT PHOTO ====================
@@ -1170,7 +1079,7 @@ const B_STEP_TITLES = {
   1: '写真をえらんで位置を合わせます',
   2: '日にちとイベント名をきめます',
   3: '文章用のメモ（書かなくてもOK）',
-  4: 'できあがり・保存と文章づくり'
+  4: '保存から投稿まで（4つの手順）'
 };
 
 function renderTypeBView() {
@@ -1330,6 +1239,17 @@ async function renderStepB4() {
   const photo = stateB.photos[stateB.resultIndex] || null;
   const showLabel = stateB.applyScope === 'first' ? stateB.resultIndex === 0 : true;
   const canvas = $('canvas-b');
+  renderAfterSaveGuide('b-next-steps', {
+    downloadFallbackFn: async () => {
+      if (stateB.photos.length === 0) return;
+      const filename = buildEventFilename(stateB.eventDate, stateB.eventName, stateB.resultIndex, stateB.photos.length);
+      await downloadCanvasImage(canvas, filename, 'image/jpeg', 0.92);
+      showMessage($('b-save-feedback'), `✓ 「${filename}」を「ファイル」アプリのダウンロードに保存しました。`);
+      markAfterSaveGuideSaved('b-next-steps');
+    }
+  });
+  renderCaptionWidget('b-caption-area', 'B', () => stateB);
+
   await renderEventPhotoCanvas(canvas, photo, stateB, showLabel);
 
   const currentFilename = buildEventFilename(stateB.eventDate, stateB.eventName, stateB.resultIndex, total);
@@ -1345,32 +1265,6 @@ async function renderStepB4() {
       }
     }).catch(() => {});
   }
-
-  renderAfterSaveGuide('b-next-steps', {
-    getCurrentFile: async () => {
-      const filename = buildEventFilename(stateB.eventDate, stateB.eventName, stateB.resultIndex, total);
-      if (preparedPhotoCache.B && preparedPhotoCache.B.filename === filename) {
-        return preparedPhotoCache.B.file;
-      }
-      return canvasToFile(canvas, filename, 'image/jpeg', 0.92);
-    },
-    allowAllShare: total > 1,
-    getAllFiles: async () => {
-      if (preparedPhotoCache.BAll && preparedPhotoCache.BAll.files.length === total) {
-        return preparedPhotoCache.BAll.files;
-      }
-      return buildAllTypeBFiles();
-    },
-    downloadFallbackFn: async () => {
-      if (stateB.photos.length === 0) return;
-      const filename = buildEventFilename(stateB.eventDate, stateB.eventName, stateB.resultIndex, stateB.photos.length);
-      await downloadCanvasImage(canvas, filename, 'image/jpeg', 0.92);
-      showMessage($('b-save-feedback'), `「${filename}」を「ファイル」アプリのダウンロードに保存しました。`);
-      markAfterSaveGuideSaved('b-next-steps');
-    }
-  });
-
-  renderCaptionWidget('b-caption-area', 'B', () => stateB, generateCaptionTypeB);
 }
 
 // ==================== TYPE C: NOTICE ====================
@@ -1378,7 +1272,7 @@ async function renderStepB4() {
 const C_STEP_TITLES = {
   1: 'お知らせの種類とタイトル',
   2: '対象の日付と文章を入力します',
-  3: 'できあがり・保存と文章づくり'
+  3: '保存から投稿まで（4つの手順）'
 };
 
 function renderTypeCView() {
@@ -1421,26 +1315,19 @@ async function renderStepC3() {
   hideMessage($('c-save-feedback'));
   configurePrimarySaveUI('c-save-image', 'c-save-hint');
   const canvas = $('canvas-c');
-  await renderNoticeCanvas(canvas, stateC, settings, getCurrentWomanIllustration());
   const datePart = stateC.startDate || todayKey;
   const filename = `${datePart}_notice.png`;
-  await syncPreviewImageAndCache('C', canvas, 'preview-img-c', filename, 'image/png', 0.92);
   renderAfterSaveGuide('c-next-steps', {
-    getCurrentFile: async () => {
-      if (preparedPhotoCache.C && preparedPhotoCache.C.filename === filename) {
-        return preparedPhotoCache.C.file;
-      }
-      await renderNoticeCanvas(canvas, stateC, settings, getCurrentWomanIllustration());
-      return canvasToFile(canvas, filename, 'image/png');
-    },
     downloadFallbackFn: async () => {
       await renderNoticeCanvas(canvas, stateC, settings, getCurrentWomanIllustration());
       await downloadCanvasImage(canvas, filename, 'image/png');
-      showMessage($('c-save-feedback'), `「${filename}」を「ファイル」アプリのダウンロードに保存しました。`);
+      showMessage($('c-save-feedback'), `✓ 「${filename}」を「ファイル」アプリのダウンロードに保存しました。`);
       markAfterSaveGuideSaved('c-next-steps');
     }
   });
-  renderCaptionWidget('c-caption-area', 'C', () => stateC, generateCaptionTypeC);
+  renderCaptionWidget('c-caption-area', 'C', () => stateC);
+  await renderNoticeCanvas(canvas, stateC, settings, getCurrentWomanIllustration());
+  await syncPreviewImageAndCache('C', canvas, 'preview-img-c', filename, 'image/png', 0.92);
 }
 
 // ==================== TYPE D: DRINK INTRODUCTION ====================
@@ -1451,7 +1338,7 @@ const D_STEP_TITLES = {
   1: '写真をえらんで位置を合わせます',
   2: 'お酒の種類と銘柄名を入れます',
   3: '味わいのメモ（書かなくてもOK）',
-  4: 'できあがり・保存と文章づくり'
+  4: '保存から投稿まで（4つの手順）'
 };
 
 function renderTypeDView() {
@@ -1527,23 +1414,17 @@ async function renderStepD4() {
   hideMessage($('d-save-feedback'));
   configurePrimarySaveUI('d-save-image', 'd-save-hint');
   const canvas = $('canvas-d');
-  await renderDrinkPhotoCanvas(canvas, stateD.photo, stateD, true, settings);
   const filename = buildDrinkFilename(todayKey);
-  await syncPreviewImageAndCache('D', canvas, 'preview-img-d', filename, 'image/jpeg', 0.92);
   renderAfterSaveGuide('d-next-steps', {
-    getCurrentFile: async () => {
-      if (preparedPhotoCache.D && preparedPhotoCache.D.filename === filename) {
-        return preparedPhotoCache.D.file;
-      }
-      return canvasToFile(canvas, filename, 'image/jpeg', 0.92);
-    },
     downloadFallbackFn: async () => {
       await downloadCanvasImage(canvas, filename, 'image/jpeg', 0.92);
-      showMessage($('d-save-feedback'), `「${filename}」を「ファイル」アプリのダウンロードに保存しました。`);
+      showMessage($('d-save-feedback'), `✓ 「${filename}」を「ファイル」アプリのダウンロードに保存しました。`);
       markAfterSaveGuideSaved('d-next-steps');
     }
   });
-  renderCaptionWidget('d-caption-area', 'D', () => stateD, generateCaptionTypeD);
+  renderCaptionWidget('d-caption-area', 'D', () => stateD);
+  await renderDrinkPhotoCanvas(canvas, stateD.photo, stateD, true, settings);
+  await syncPreviewImageAndCache('D', canvas, 'preview-img-d', filename, 'image/jpeg', 0.92);
 }
 
 // ==================== TYPE E: JAZZ / MUSIC ====================
@@ -1554,7 +1435,7 @@ const E_STEP_TITLES = {
   1: '写真をえらんで位置を合わせます',
   2: 'アーティスト名と曲名を入れます',
   3: 'ひとことメモ（書かなくてもOK）',
-  4: 'できあがり・保存と文章づくり'
+  4: '保存から投稿まで（4つの手順）'
 };
 
 function renderTypeEView() {
@@ -1637,23 +1518,17 @@ async function renderStepE4() {
   hideMessage($('e-save-feedback'));
   configurePrimarySaveUI('e-save-image', 'e-save-hint');
   const canvas = $('canvas-e');
-  await renderMusicPhotoCanvas(canvas, stateE.photo, stateE, true);
   const filename = buildMusicFilename(todayKey);
-  await syncPreviewImageAndCache('E', canvas, 'preview-img-e', filename, 'image/jpeg', 0.92);
   renderAfterSaveGuide('e-next-steps', {
-    getCurrentFile: async () => {
-      if (preparedPhotoCache.E && preparedPhotoCache.E.filename === filename) {
-        return preparedPhotoCache.E.file;
-      }
-      return canvasToFile(canvas, filename, 'image/jpeg', 0.92);
-    },
     downloadFallbackFn: async () => {
       await downloadCanvasImage(canvas, filename, 'image/jpeg', 0.92);
-      showMessage($('e-save-feedback'), `「${filename}」を「ファイル」アプリのダウンロードに保存しました。`);
+      showMessage($('e-save-feedback'), `✓ 「${filename}」を「ファイル」アプリのダウンロードに保存しました。`);
       markAfterSaveGuideSaved('e-next-steps');
     }
   });
-  renderCaptionWidget('e-caption-area', 'E', () => stateE, generateCaptionTypeE);
+  renderCaptionWidget('e-caption-area', 'E', () => stateE);
+  await renderMusicPhotoCanvas(canvas, stateE.photo, stateE, true);
+  await syncPreviewImageAndCache('E', canvas, 'preview-img-e', filename, 'image/jpeg', 0.92);
 }
 
 // ==================== SETTINGS ====================
@@ -2179,7 +2054,7 @@ function bindEvents() {
         if (files && files.length > 0 && (!navigator.canShare || navigator.canShare({ files }))) {
           try {
             await navigator.share({ files });
-            showMessage($('b-save-feedback'), `保存メニューをひらきました！「${files.length}枚の画像を保存」を押すと、まとめてiPhoneの「写真」アプリに入ります。`);
+            showMessage($('b-save-feedback'), `✓ 保存しました！「${files.length}枚の画像を保存」を押したら、下の「② Geminiに文章を作ってもらう」へ進んでください。`);
             markAfterSaveGuideSaved('b-next-steps');
             return;
           } catch (err) {
@@ -2196,7 +2071,7 @@ function bindEvents() {
         await downloadCanvasImage(offCanvas, filename, 'image/jpeg', 0.92);
         await new Promise((r) => setTimeout(r, 350));
       }
-      showMessage($('b-save-feedback'), `${total}枚の写真をスマホに保存しました！下の「保存したあとの流れ」も確認してください。`);
+      showMessage($('b-save-feedback'), `✓ ${total}枚の画像を保存しました！次は下の「② Geminiに文章を作ってもらう」へ進んでください。`);
       markAfterSaveGuideSaved('b-next-steps');
     } finally {
       btn.disabled = false;

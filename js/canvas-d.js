@@ -8,7 +8,7 @@ import {
   drawRoundedRect,
   drawImageCover,
   drawPhotoFallbackPlaceholder
-} from './canvas-utils.js?v=v10';
+} from './canvas-utils.js?v=v11';
 
 export const TYPE_D_WIDTH = 1080;
 export const TYPE_D_HEIGHT = 1350;

@@ -1,7 +1,7 @@
 // Type A: Monthly Business Calendar Canvas Renderer (1080 x 1350 PNG)
 
-import { ENGLISH_MONTHS, getJapaneseHolidaysForYear, getDefaultClosedInfo, toDateKey } from './holidays.js?v=v10';
-import { SEASONAL_META, drawSeasonalBackground } from './backgrounds.js?v=v10';
+import { ENGLISH_MONTHS, getJapaneseHolidaysForYear, getDefaultClosedInfo, toDateKey } from './holidays.js?v=v11';
+import { SEASONAL_META, drawSeasonalBackground } from './backgrounds.js?v=v11';
 import {
   FONT_STACKS,
   ensureCanvasFonts,
@@ -10,8 +10,8 @@ import {
   drawRoundedRect,
   drawImageCover,
   fitTextToBox
-} from './canvas-utils.js?v=v10';
-import { loadWomanIllustration } from './store.js?v=v10';
+} from './canvas-utils.js?v=v11';
+import { loadWomanIllustration } from './store.js?v=v11';
 
 export const TYPE_A_WIDTH = 1080;
 export const TYPE_A_HEIGHT = 1350;

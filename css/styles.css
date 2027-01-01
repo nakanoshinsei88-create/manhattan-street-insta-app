@@ -468,6 +468,15 @@ textarea:focus-visible {
   background-color: #0A4545;
 }
 
+.btn-line {
+  background-color: #047A36;
+  color: #FFFFFF;
+}
+
+.btn-line:hover {
+  background-color: #03622B;
+}
+
 .btn-instagram {
   background-color: #9B1C54;
   color: #FFFFFF;
@@ -1068,33 +1077,111 @@ textarea:focus-visible {
   border-radius: var(--radius-md);
 }
 
-/* Post-Save Next Steps & Share Guide */
-.next-steps-box {
-  margin-top: 16px;
-  padding: 14px;
-  background: var(--bg-soft);
-  border: 2px solid var(--border-warm);
-  border-radius: var(--radius-md);
-  text-align: left;
+/* Post-Save Next Steps & 4-Step Final Workflow */
+.workflow-step-card {
+  border-width: 2px;
 }
 
-.next-steps-box.is-saved-highlight {
-  background: #EEF8F2;
+.workflow-step-card.is-step-done {
   border-color: #2A8A58;
+  background: #FAFDFB;
 }
 
-.next-steps-title {
-  margin: 0 0 8px;
-  font-size: 1.056rem;
+.workflow-step-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.workflow-step-num {
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #FFFFFF;
+  font-size: 1.167rem;
   font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.workflow-step-save .workflow-step-num {
+  background: var(--save-green);
+}
+
+.workflow-step-gemini {
+  background: #EFF5FF;
+  border-color: #3B82F6;
+}
+
+.workflow-step-gemini .workflow-step-num {
+  background: var(--gemini-blue);
+}
+
+.workflow-step-line {
+  background: #EFFAF3;
+  border-color: #16A34A;
+}
+
+.workflow-step-line .workflow-step-num {
+  background: #047A36;
+}
+
+.workflow-step-instagram {
+  background: #FDF2F7;
+  border-color: #BE185D;
+}
+
+.workflow-step-instagram .workflow-step-num {
+  background: #9B1C54;
+}
+
+.workflow-step-title-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.workflow-step-title {
+  margin: 0;
+  font-size: 1.167rem;
+  font-weight: 700;
+  line-height: 1.35;
   color: var(--text-main);
 }
 
+.step-done-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #1B6540;
+  color: #FFFFFF;
+  font-size: 0.833rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.next-steps-box {
+  margin-top: 12px;
+  text-align: left;
+}
+
+.next-steps-box:empty {
+  display: none;
+}
+
 .next-steps-note {
-  margin: 8px 0 0;
+  margin: 10px 0 0;
   font-size: 0.889rem;
   color: var(--text-muted);
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .guide-details {
@@ -1146,27 +1233,11 @@ textarea:focus-visible {
   margin: 8px 0 0;
 }
 
-.guide-steps {
-  margin: 8px 0 12px;
-  padding-left: 24px;
-  font-size: 0.944rem;
-  line-height: 1.65;
-}
-
-.guide-steps li + li {
-  margin-top: 6px;
-}
-
-/* Caption Area (Method 1 & Method 2) */
+/* Final 4-Step Workflow Stack (Steps 2, 3, 4) */
 .caption-area {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-}
-
-.gemini-card {
-  background: #EFF5FF;
-  border: 2px solid #3B82F6;
+  gap: 0;
 }
 
 .gemini-guide-box {
@@ -1178,6 +1249,7 @@ textarea:focus-visible {
   color: #1E3A8A;
   font-size: 1rem;
   font-weight: 700;
+  line-height: 1.6;
 }
 
 .prompt-details {

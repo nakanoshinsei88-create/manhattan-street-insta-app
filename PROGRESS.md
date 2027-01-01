@@ -1,5 +1,21 @@
 # 作業履歴・進捗ログ（PROGRESS.md）
 
+## 2026-12-31（第13回：iPhoneのPWAアプリ内ブラウザ白い「×」画面残留対策＆手順②補足文追加）
+### 原因と修正内容
+- **PWAフルスクリーン（`standalone`）の解除による通常Safari起動化（`manifest.webmanifest`, `index.html`）**
+  - iPhoneのホーム画面アイコン（`standalone` モード）からGemini等の外部アプリへ遷移した際、iOS仕様により `SFSafariViewController`（左上に「×」のある白い中継画面）が手前に残留する問題を根本解消するため、`manifest.webmanifest` の `"display"` を `"standalone"` から `"browser"` へ変更。
+  - `index.html` から `<meta name="apple-mobile-web-app-capable" content="yes">`（および `apple-mobile-web-app-status-bar-style`）を削除（ホーム画面アイコン名用の `apple-mobile-web-app-title` は維持）。
+- **STEP4 手順②への親切な補足文追加（`js/app.js`）**
+  - 既存のホーム画面アイコンのまま使い続けているスタッフでも迷わないよう、全5タイプ共通の手順②「指示文をコピーしてGeminiを開く」ボタン直下に「※戻ったときに画面が白かったら、左上の「×」を押してください。」の補足文を追加。
+  - 即時反映のためアセットおよび `sw.js` のキャッシュバージョンを `v14` へ更新。
+
+### 検証結果
+- `manifest.webmanifest` の JSON 構文および `"display": "browser"` 設定を確認。
+- `index.html` から `apple-mobile-web-app-capable` が削除され、構文エラー・古いキャッシュ参照がないことを確認。
+- `node --check` による全12 JSファイル構文チェックおよび Playwright（375×812、標準18px／拡大20px）全7項目回帰テストが合格・コンソールエラーゼロを確認。
+
+---
+
 ## 2026-12-31（第12回：別アプリ復帰時のホワイトアウト修正・エラー安全装置・ペースト案内トースト強化）
 ### 原因と修正内容
 - **アプリ復帰時（`pageshow` / `visibilitychange` / `contextrestored`）の画面・Canvas自動復旧（`js/app.js`, `js/canvas-utils.js`, `js/canvas-a.js`〜`js/canvas-e.js`）**

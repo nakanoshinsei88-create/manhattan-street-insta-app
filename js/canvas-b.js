@@ -1,6 +1,6 @@
 // Type B: Event Report Photo Canvas Renderer (1080 x 1350 JPEG)
 
-import { formatDotDateJP } from './holidays.js?v=v13';
+import { formatDotDateJP } from './holidays.js?v=v14';
 import {
   FONT_STACKS,
   getSafeCanvasContext,
@@ -9,7 +9,7 @@ import {
   drawRoundedRect,
   drawImageCover,
   drawPhotoFallbackPlaceholder
-} from './canvas-utils.js?v=v13';
+} from './canvas-utils.js?v=v14';
 
 export const TYPE_B_WIDTH = 1080;
 export const TYPE_B_HEIGHT = 1350;

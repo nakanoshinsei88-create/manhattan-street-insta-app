@@ -14,7 +14,7 @@ import {
   loadInstallGuideDismissed,
   saveInstallGuideDismissed,
   DEFAULT_SETTINGS
-} from './store.js?v=v13';
+} from './store.js?v=v14';
 import {
   ENGLISH_MONTHS,
   getJapaneseHolidaysForYear,
@@ -24,14 +24,14 @@ import {
   formatMonthDayJP,
   getNextMonthYearMonth,
   getTodayDateKey
-} from './holidays.js?v=v13';
-import { SEASONAL_META } from './backgrounds.js?v=v13';
-import { generateGeminiPrompt } from './captions.js?v=v13';
-import { renderCalendarCanvas } from './canvas-a.js?v=v13';
-import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js?v=v13';
-import { renderNoticeCanvas } from './canvas-c.js?v=v13';
-import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js?v=v13';
-import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js?v=v13';
+} from './holidays.js?v=v14';
+import { SEASONAL_META } from './backgrounds.js?v=v14';
+import { generateGeminiPrompt } from './captions.js?v=v14';
+import { renderCalendarCanvas } from './canvas-a.js?v=v14';
+import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js?v=v14';
+import { renderNoticeCanvas } from './canvas-c.js?v=v14';
+import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js?v=v14';
+import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js?v=v14';
 
 // ==================== App State ====================
 
@@ -812,6 +812,7 @@ function renderCaptionWidget(containerId, type, getStateFn) {
     </div>
     <p class="field-help">ボタンを押すと指示文がコピーされてGeminiが開きます。文字入力欄をポンと押して「ペースト（貼り付け）」し、①で保存した写真を添付して送信してください。</p>
     <button type="button" class="btn btn-gemini js-open-gemini">指示文をコピーしてGeminiを開く</button>
+    <p class="next-steps-note">※戻ったときに画面が白かったら、左上の「×」を押してください。</p>
     <div class="gemini-guide-box is-hidden js-gemini-guide" role="status">
       ✓ ${GEMINI_COPY_TOAST_MESSAGE}（続けて、①で保存した写真を添付して送信します）
       <div class="mt-sm">

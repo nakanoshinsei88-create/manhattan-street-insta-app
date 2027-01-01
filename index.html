@@ -8,15 +8,49 @@
   <meta name="apple-mobile-web-app-title" content="マンハッタン投稿">
   <title>マンハッタンストリート 投稿づくり</title>
 
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
-  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
+  <script>
+    (function () {
+      try {
+        if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistrations === 'function') {
+          navigator.serviceWorker.getRegistrations().then(function (regs) {
+            if (!regs || regs.length === 0) return;
+            var wasControlled = Boolean(navigator.serviceWorker.controller);
+            Promise.all(regs.map(function (reg) {
+              return reg.unregister().catch(function () { return false; });
+            })).then(function () {
+              if ('caches' in window && typeof caches.keys === 'function') {
+                return caches.keys().then(function (keys) {
+                  return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+                });
+              }
+            }).then(function () {
+              try {
+                if (wasControlled && !sessionStorage.getItem('ms_sw_unregistered_v15')) {
+                  sessionStorage.setItem('ms_sw_unregistered_v15', '1');
+                  window.location.reload();
+                }
+              } catch (e) {}
+            }).catch(function () {});
+          }).catch(function () {});
+        } else if ('caches' in window && typeof caches.keys === 'function') {
+          caches.keys().then(function (keys) {
+            keys.forEach(function (k) { caches.delete(k); });
+          }).catch(function () {});
+        }
+      } catch (e) {}
+    })();
+  </script>
+
+  <link rel="manifest" href="./manifest.webmanifest?v=v15">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=v15">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=v15">
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png?v=v15">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Great+Vibes&family=Noto+Sans+JP:wght@400;500;700&family=Playfair+Display:wght@600;700&family=Shippori+Mincho:wght@500;700&family=Yomogi&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/styles.css?v=v14">
+  <link rel="stylesheet" href="./css/styles.css?v=v15">
 </head>
 <body>
   <div class="app-shell">
@@ -1020,6 +1054,6 @@
     })();
   </script>
 
-  <script type="module" src="./js/app.js?v=v14" onerror="window.__msShowErrorFallback && window.__msShowErrorFallback('module-load')"></script>
+  <script type="module" src="./js/app.js?v=v15" onerror="window.__msShowErrorFallback && window.__msShowErrorFallback('module-load')"></script>
 </body>
 </html>

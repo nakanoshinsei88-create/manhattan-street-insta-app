@@ -1,5 +1,28 @@
 # 作業履歴・進捗ログ（PROGRESS.md）
 
+## 2026-12-31（第14回：緊急復旧 — iPhone Safariの真っ白画面＆ホーム画面アイコン「マ」化の原因解消）
+### 原因と修正内容
+- **根本原因の特定**：旧 Service Worker（`sw.js`）が iOS Safari のナビゲーションおよび画像リクエストを `fetch(event.request, { cache: 'no-cache' })` で横取りし、WebKit仕様の例外・キャッシュ不整合・`Response.error()` 返却により画面全体が真っ白になり、`apple-touch-icon.png` の取得失敗からホーム画面アイコンも頭文字「マ」へフォールバックする状態が発生していた。
+- **Service Worker の完全廃止と自動解除・キャッシュ全削除（`sw.js`, `index.html`, `js/app.js`）**
+  - `js/app.js` から `navigator.serviceWorker.register('./sw.js')` および関連リロード処理を完全に削除。
+  - `index.html` の `<head>` 先頭付近に、既存のすべての Service Worker を `registration.unregister()` で自動解除し CacheStorage を全削除するスクリプトを追加（制御下だった場合のみ1回安全に再読み込み）。
+  - `sw.js` 自体も `fetch` リスナーを持たない自己解除専用ワーカーへ置き換え、旧SWが残っている端末でも自動的にキャッシュ削除＆解除されるよう二重の復旧導線を構築。
+- **ホーム画面アイコン（`apple-touch-icon`）と相対パスの点検・強化（`index.html`, `manifest.webmanifest`）**
+  - `assets/apple-touch-icon.png`（180×180 PNG）・`assets/icon-192.png`・`assets/icon-512.png` の実在と描画内容を確認のうえ、`index.html` `<head>` に `<link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=v15">` およびフォールバック指定を追加して iOS の失敗キャッシュを破棄。
+  - `manifest.webmanifest` の `"display": "browser"` を維持し、全CSS・JS・アイコンの相対パス（`./...`）が GitHub Pages（`/manhattan-street-insta-app/`）配下で正しく解決されることを点検・バージョン `v15` へ統一。
+- **STEP4「Geminiを開く」の安全なリンク化（`js/app.js`）**
+  - 手順②の「指示文をコピーしてGeminiを開く」を通常の `<a href="..." target="_blank" rel="noopener noreferrer" class="btn btn-gemini js-open-gemini">` に変更し、クリック時にクリップボードコピー・案内トースト表示・下書き保存を行いながらブラウザ標準の新規タブ遷移で安全に開く実装へ改善。
+
+### 検証結果
+- `index.html` のHTMLタグ対応チェック、`manifest.webmanifest` のJSON検証、`css/styles.css` の波括弧バランス、全12 JSファイルの `node --check` 構文チェック：すべてエラーゼロ。
+- ローカルサーバーを GitHub Pages と同一のサブパス（`/manhattan-street-insta-app/`）で起動し、Playwright + Headless Chrome（375×812）にて検証：
+  - HTTP 404・リクエスト失敗・コンソールエラー・ページエラーすべて0件。
+  - 既存のService Worker・キャッシュが残っている状態からアクセスした際に自動で解除・全削除されることを確認。
+  - `apple-touch-icon.png`（180×180）および `manifest.webmanifest`（`"display": "browser"`）が HTTP 200 で正常取得できることを確認。
+  - トップ画面の5つのボタン（A〜E）すべてが表示・クリック可能で正常に画面遷移できること、STEP4のGeminiリンク（`<a target="_blank" rel="noopener noreferrer">`）でのコピー＆トースト表示を確認。
+
+---
+
 ## 2026-12-31（第13回：iPhoneのPWAアプリ内ブラウザ白い「×」画面残留対策＆手順②補足文追加）
 ### 原因と修正内容
 - **PWAフルスクリーン（`standalone`）の解除による通常Safari起動化（`manifest.webmanifest`, `index.html`）**

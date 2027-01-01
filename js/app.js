@@ -14,7 +14,7 @@ import {
   loadInstallGuideDismissed,
   saveInstallGuideDismissed,
   DEFAULT_SETTINGS
-} from './store.js?v=v14';
+} from './store.js?v=v15';
 import {
   ENGLISH_MONTHS,
   getJapaneseHolidaysForYear,
@@ -24,14 +24,14 @@ import {
   formatMonthDayJP,
   getNextMonthYearMonth,
   getTodayDateKey
-} from './holidays.js?v=v14';
-import { SEASONAL_META } from './backgrounds.js?v=v14';
-import { generateGeminiPrompt } from './captions.js?v=v14';
-import { renderCalendarCanvas } from './canvas-a.js?v=v14';
-import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js?v=v14';
-import { renderNoticeCanvas } from './canvas-c.js?v=v14';
-import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js?v=v14';
-import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js?v=v14';
+} from './holidays.js?v=v15';
+import { SEASONAL_META } from './backgrounds.js?v=v15';
+import { generateGeminiPrompt } from './captions.js?v=v15';
+import { renderCalendarCanvas } from './canvas-a.js?v=v15';
+import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js?v=v15';
+import { renderNoticeCanvas } from './canvas-c.js?v=v15';
+import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js?v=v15';
+import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js?v=v15';
 
 // ==================== App State ====================
 
@@ -615,8 +615,6 @@ const VIEW_ID_MAP = {
   settings: 'view-settings'
 };
 
-let pendingSwReload = false;
-
 function clampStepValue(step, maxStep) {
   const num = Number(step);
   if (!Number.isFinite(num)) return 1;
@@ -648,12 +646,6 @@ function switchView(viewName) {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   } catch {
     window.scrollTo(0, 0);
-  }
-
-  if (safeView === 'home' && pendingSwReload && navigator.onLine !== false) {
-    pendingSwReload = false;
-    window.location.reload();
-    return;
   }
 
   try {
@@ -811,12 +803,12 @@ function renderCaptionWidget(containerId, type, getStateFn) {
       </div>
     </div>
     <p class="field-help">ボタンを押すと指示文がコピーされてGeminiが開きます。文字入力欄をポンと押して「ペースト（貼り付け）」し、①で保存した写真を添付して送信してください。</p>
-    <button type="button" class="btn btn-gemini js-open-gemini">指示文をコピーしてGeminiを開く</button>
+    <a href="${escapeAttr(geminiUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-gemini js-open-gemini">指示文をコピーしてGeminiを開く</a>
     <p class="next-steps-note">※戻ったときに画面が白かったら、左上の「×」を押してください。</p>
     <div class="gemini-guide-box is-hidden js-gemini-guide" role="status">
       ✓ ${GEMINI_COPY_TOAST_MESSAGE}（続けて、①で保存した写真を添付して送信します）
       <div class="mt-sm">
-        <a href="${escapeAttr(geminiUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Geminiが自動で開かないときはここを押す</a>
+        <a href="${escapeAttr(geminiUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">もう一度Geminiを開く</a>
       </div>
     </div>
     <details class="prompt-details">
@@ -835,11 +827,6 @@ function renderCaptionWidget(containerId, type, getStateFn) {
     geminiCard.classList.add('is-step-done');
     persistCurrentDraft();
     showAppToast(GEMINI_COPY_TOAST_MESSAGE, { durationMs: 12000 });
-    try {
-      window.open(geminiUrl, '_blank', 'noopener,noreferrer');
-    } catch {
-      // Fallback link is already visible inside .js-gemini-guide
-    }
   });
 
   // Step 3: MMP Group LINE Double-Check
@@ -3142,7 +3129,7 @@ function bindResumeRecoveryListeners() {
   };
 }
 
-// ==================== Init & Service Worker ====================
+// ==================== Init ====================
 
 function init() {
   try {
@@ -3164,29 +3151,6 @@ function init() {
       if (typeof window.__msShowErrorFallback === 'function') {
         window.__msShowErrorFallback('init-failed');
       }
-    }
-  }
-
-  if ('serviceWorker' in navigator) {
-    try {
-      const hadController = Boolean(navigator.serviceWorker.controller);
-      let refreshing = false;
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!hadController || refreshing) return;
-        // Avoid abrupt white-flash reload while staff is mid-workflow (e.g. returning from Gemini on STEP4)
-        if (currentView !== 'home' || navigator.onLine === false) {
-          pendingSwReload = true;
-          return;
-        }
-        refreshing = true;
-        window.location.reload();
-      });
-      navigator.serviceWorker
-        .register('./sw.js', { updateViaCache: 'none' })
-        .then((reg) => reg.update().catch(() => {}))
-        .catch(() => {});
-    } catch {
-      // ignore service worker registration errors
     }
   }
 }

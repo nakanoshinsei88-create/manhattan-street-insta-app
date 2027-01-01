@@ -14,7 +14,7 @@ import {
   loadInstallGuideDismissed,
   saveInstallGuideDismissed,
   DEFAULT_SETTINGS
-} from './store.js?v=v11';
+} from './store.js?v=v12';
 import {
   ENGLISH_MONTHS,
   getJapaneseHolidaysForYear,
@@ -24,14 +24,14 @@ import {
   formatMonthDayJP,
   getNextMonthYearMonth,
   getTodayDateKey
-} from './holidays.js?v=v11';
-import { SEASONAL_META } from './backgrounds.js?v=v11';
-import { generateGeminiPrompt } from './captions.js?v=v11';
-import { renderCalendarCanvas } from './canvas-a.js?v=v11';
-import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js?v=v11';
-import { renderNoticeCanvas } from './canvas-c.js?v=v11';
-import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js?v=v11';
-import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js?v=v11';
+} from './holidays.js?v=v12';
+import { SEASONAL_META } from './backgrounds.js?v=v12';
+import { generateGeminiPrompt } from './captions.js?v=v12';
+import { renderCalendarCanvas } from './canvas-a.js?v=v12';
+import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js?v=v12';
+import { renderNoticeCanvas } from './canvas-c.js?v=v12';
+import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js?v=v12';
+import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js?v=v12';
 
 // ==================== App State ====================
 
@@ -626,7 +626,7 @@ function renderCaptionWidget(containerId, type, getStateFn) {
         <h3 class="workflow-step-title">MMPグループLINEに文章と画像を共有する（ダブルチェック）</h3>
       </div>
     </div>
-    <p class="field-help">Geminiが作ってくれた文章をコピーして、MMPグループLINEに「文章」と「①で保存した写真」を送り、仲間に確認してもらいましょう。</p>
+    <p class="field-help">Geminiが枠の中に文章を作ってくれます。枠の右上にある「コピー」ボタンを押して、MMPグループLINEに「文章」と「①で保存した写真」を送り、仲間に確認してもらいましょう。</p>
     <a href="https://line.me/R/" target="_blank" rel="noopener" class="btn btn-line js-open-line">LINEを開く</a>
     <p class="next-steps-note">※LINEが開いたら、MMPグループをえらんで文章と写真を送ってください。</p>
   `;

@@ -1,7 +1,7 @@
 // Auto-generated Instagram captions (Method 1) and Gemini prompts (Method 2)
 
-import { SEASONAL_META } from './backgrounds.js?v=v11';
-import { formatMonthDayJP, formatDateRangeJP, parseDateKey } from './holidays.js?v=v11';
+import { SEASONAL_META } from './backgrounds.js?v=v12';
+import { formatMonthDayJP, formatDateRangeJP, parseDateKey } from './holidays.js?v=v12';
 
 function getHashtagsForEvent(eventName) {
   const name = (eventName || '').trim();
@@ -313,6 +313,11 @@ function buildVolumeRuleLines(type) {
   ];
 }
 
+const GEMINI_OUTPUT_FORMAT_LINES = [
+  '【出力形式の厳守】',
+  '作成したInstagram投稿文（ハッシュタグがある場合はそれも含む）は、スマホでワンタップコピーできるように、必ず1つのマークダウン・コードブロック（```text 〜 ```）の中だけに入れて出力してください。コードブロックの前後には余計な解説や挨拶文を長く書かないでください。'
+];
+
 export function generateGeminiPrompt(type, state, settings) {
   const commonRules = [
     `あなたは鹿児島・天文館の落ち着いたバー「${settings.storeNameJp}（${settings.storeNameEn}）」のスタッフに代わって、Instagram投稿用の文章を作成するアシスタントです。`,
@@ -365,7 +370,7 @@ export function generateGeminiPrompt(type, state, settings) {
       '【文章の構成】',
       ...structureLines,
       '',
-      'そのままInstagramにコピーして使える文章だけを出力してください。'
+      ...GEMINI_OUTPUT_FORMAT_LINES
     ].join('\n');
   }
 
@@ -391,7 +396,7 @@ export function generateGeminiPrompt(type, state, settings) {
       ...(state.nextDate ? [`3. 「次回の${eventName}は${formatMonthDayJP(state.nextDate)}を予定しております。」`] : []),
       '4. 温かな結びの言葉＋最後に指定のハッシュタグ5個',
       '',
-      'そのままInstagramにコピーして使える文章だけを出力してください。'
+      ...GEMINI_OUTPUT_FORMAT_LINES
     ].join('\n');
   }
 
@@ -418,7 +423,7 @@ export function generateGeminiPrompt(type, state, settings) {
       '2. 銘柄のやさしい紹介と味わいの魅力（メモの内容を自然に盛り込む）',
       '3. 「今夜もカウンターでお待ちしております。」＋最後に指定のハッシュタグ5個',
       '',
-      'そのままInstagramにコピーして使える文章だけを出力してください。'
+      ...GEMINI_OUTPUT_FORMAT_LINES
     ].join('\n');
   }
 
@@ -442,7 +447,7 @@ export function generateGeminiPrompt(type, state, settings) {
       '2. 音楽の雰囲気や合いそうなお酒のひとこと（メモの内容を自然に盛り込む）',
       '3. 「心地よいジャズとお酒で、ゆったりとした夜をお過ごしください。」＋最後に指定のハッシュタグ5個',
       '',
-      'そのままInstagramにコピーして使える文章だけを出力してください。'
+      ...GEMINI_OUTPUT_FORMAT_LINES
     ].join('\n');
   }
 
@@ -468,6 +473,6 @@ export function generateGeminiPrompt(type, state, settings) {
     '3. お客さまへの丁寧なお詫び',
     '4. 「ご理解のほど、よろしくお願いいたします。」',
     '',
-    'そのままInstagramにコピーして使える文章だけを出力してください。'
+    ...GEMINI_OUTPUT_FORMAT_LINES
   ].join('\n');
 }

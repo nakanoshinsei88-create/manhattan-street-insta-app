@@ -14,7 +14,13 @@ import {
   loadInstallGuideDismissed,
   saveInstallGuideDismissed,
   DEFAULT_SETTINGS
-} from './store.js?v=v15';
+} from './store.js?v=v16';
+import {
+  saveDraftImage,
+  loadDraftImage,
+  deleteDraftImage,
+  clearAllDraftImages
+} from './imageStorage.js?v=v16';
 import {
   ENGLISH_MONTHS,
   getJapaneseHolidaysForYear,
@@ -24,14 +30,14 @@ import {
   formatMonthDayJP,
   getNextMonthYearMonth,
   getTodayDateKey
-} from './holidays.js?v=v15';
-import { SEASONAL_META } from './backgrounds.js?v=v15';
-import { generateGeminiPrompt } from './captions.js?v=v15';
-import { renderCalendarCanvas } from './canvas-a.js?v=v15';
-import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js?v=v15';
-import { renderNoticeCanvas } from './canvas-c.js?v=v15';
-import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js?v=v15';
-import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js?v=v15';
+} from './holidays.js?v=v16';
+import { SEASONAL_META } from './backgrounds.js?v=v16';
+import { generateGeminiPrompt } from './captions.js?v=v16';
+import { renderCalendarCanvas } from './canvas-a.js?v=v16';
+import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js?v=v16';
+import { renderNoticeCanvas } from './canvas-c.js?v=v16';
+import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js?v=v16';
+import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js?v=v16';
 
 // ==================== App State ====================
 
@@ -71,6 +77,7 @@ function createInitialTypeA(ym = nextMonth) {
     presetMonth: ym.month,
     bgMode: 'preset',
     customBgDataUrl: '',
+    customBgImageKey: '',
     logoColor: meta.suggestedLogoColor || 'white',
     showHoursPill: true,
     showWomanIllustration: true,
@@ -603,6 +610,73 @@ function persistCurrentDraft() {
   }
 }
 
+function clearDraftAndImages() {
+  try {
+    clearDraft();
+  } catch {
+    // ignore
+  }
+  clearAllDraftImages().catch(() => {});
+}
+
+async function hydrateDraftImages(type, targetState) {
+  if (!targetState || typeof targetState !== 'object') return false;
+  let restoredAny = false;
+
+  try {
+    if (type === 'A') {
+      if (!targetState.customBgDataUrl && targetState.customBgImageKey) {
+        const dataUrl = await loadDraftImage(targetState.customBgImageKey);
+        if (dataUrl) {
+          targetState.customBgDataUrl = dataUrl;
+          targetState.customBgOmitted = false;
+          restoredAny = true;
+        } else {
+          targetState.customBgImageKey = '';
+          if (targetState.bgMode === 'custom') {
+            targetState.bgMode = 'preset';
+            targetState.customBgOmitted = true;
+          }
+        }
+      }
+    } else if (type === 'B' && Array.isArray(targetState.photos)) {
+      const hydrated = [];
+      for (const photo of targetState.photos) {
+        if (!photo) continue;
+        if (photo.dataUrl) {
+          hydrated.push(photo);
+          continue;
+        }
+        if (photo.imageKey) {
+          const dataUrl = await loadDraftImage(photo.imageKey);
+          if (dataUrl) {
+            hydrated.push({ ...photo, dataUrl });
+            restoredAny = true;
+          }
+        }
+      }
+      targetState.photos = hydrated;
+      const maxIdx = Math.max(0, hydrated.length - 1);
+      targetState.activePhotoIndex = Math.max(0, Math.min(maxIdx, Number(targetState.activePhotoIndex) || 0));
+      targetState.resultIndex = Math.max(0, Math.min(maxIdx, Number(targetState.resultIndex) || 0));
+    } else if ((type === 'D' || type === 'E') && targetState.photo) {
+      if (!targetState.photo.dataUrl && targetState.photo.imageKey) {
+        const dataUrl = await loadDraftImage(targetState.photo.imageKey);
+        if (dataUrl) {
+          targetState.photo = { ...targetState.photo, dataUrl };
+          restoredAny = true;
+        } else {
+          targetState.photo = null;
+        }
+      }
+    }
+  } catch {
+    // Safe fallback if IndexedDB read fails
+  }
+
+  return restoredAny;
+}
+
 // ==================== View Navigation & Resume Safety ====================
 
 const VIEW_ID_MAP = {
@@ -870,7 +944,7 @@ function renderCaptionWidget(containerId, type, getStateFn) {
   finishWrap.className = 'mt-sm';
   finishWrap.innerHTML = '<button type="button" class="btn btn-secondary js-finish-home">最初の画面にもどる</button>';
   finishWrap.querySelector('.js-finish-home').addEventListener('click', () => {
-    clearDraft();
+    clearDraftAndImages();
     switchView('home');
   });
 
@@ -1364,7 +1438,10 @@ function renderStepB1() {
     delBtn.setAttribute('aria-label', `${idx + 1}枚目を消す`);
     delBtn.textContent = '×';
     delBtn.addEventListener('click', () => {
-      stateB.photos.splice(idx, 1);
+      const [removed] = stateB.photos.splice(idx, 1);
+      if (removed && removed.imageKey) {
+        deleteDraftImage(removed.imageKey).catch(() => {});
+      }
       if (stateB.activePhotoIndex >= stateB.photos.length) {
         stateB.activePhotoIndex = Math.max(0, stateB.photos.length - 1);
       }
@@ -1944,7 +2021,9 @@ function bindEvents() {
   }
 
   // Home draft banner
-  $('btn-resume-draft').addEventListener('click', () => {
+  $('btn-resume-draft').addEventListener('click', async () => {
+    const resumeBtn = $('btn-resume-draft');
+    if (resumeBtn) resumeBtn.disabled = true;
     try {
       const draft = loadDraft();
       if (!draft) {
@@ -1953,38 +2032,45 @@ function bindEvents() {
       }
       if (draft.type === 'A' && draft.typeA) {
         stateA = { ...createInitialTypeA(), ...draft.typeA };
+        await hydrateDraftImages('A', stateA);
         switchView('A');
       } else if (draft.type === 'B' && draft.typeB) {
         stateB = { ...createInitialTypeB(), ...draft.typeB };
+        await hydrateDraftImages('B', stateB);
         switchView('B');
       } else if (draft.type === 'C' && draft.typeC) {
         stateC = { ...createInitialTypeC(), ...draft.typeC };
         switchView('C');
       } else if (draft.type === 'D' && draft.typeD) {
         stateD = { ...createInitialTypeD(), ...draft.typeD };
+        await hydrateDraftImages('D', stateD);
         switchView('D');
       } else if (draft.type === 'E' && draft.typeE) {
         stateE = { ...createInitialTypeE(), ...draft.typeE };
+        await hydrateDraftImages('E', stateE);
         switchView('E');
       } else {
-        clearDraft();
+        clearDraftAndImages();
         refreshHomeView();
       }
     } catch {
-      clearDraft();
+      clearDraftAndImages();
       switchView('home');
       showAppToast('下書きデータを開けなかったため、最初の画面にもどしました。');
+    } finally {
+      if (resumeBtn) resumeBtn.disabled = false;
     }
   });
 
   $('btn-discard-draft').addEventListener('click', () => {
-    clearDraft();
+    clearDraftAndImages();
     refreshHomeView();
   });
 
   // Home start buttons
   document.querySelectorAll('[data-start-type]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      clearDraftAndImages();
       const t = btn.dataset.startType;
       if (t === 'A') {
         stateA = createInitialTypeA();
@@ -2025,8 +2111,11 @@ function bindEvents() {
     if (!file) return;
     try {
       const res = await compressImageFile(file, 1400, 'image/jpeg', 0.88);
+      const imageKey = 'draft:A:customBg';
+      const savedInIdb = await saveDraftImage(imageKey, res.dataUrl);
       stateA.bgMode = 'custom';
       stateA.customBgDataUrl = res.dataUrl;
+      stateA.customBgImageKey = savedInIdb ? imageKey : '';
       stateA.customBgOmitted = false;
       renderStepA2();
       persistCurrentDraft();
@@ -2042,8 +2131,12 @@ function bindEvents() {
   });
 
   $('a-clear-custom-bg').addEventListener('click', () => {
+    if (stateA.customBgImageKey) {
+      deleteDraftImage(stateA.customBgImageKey).catch(() => {});
+    }
     stateA.bgMode = 'preset';
     stateA.customBgDataUrl = '';
+    stateA.customBgImageKey = '';
     stateA.customBgOmitted = false;
     renderStepA2();
     persistCurrentDraft();
@@ -2211,8 +2304,12 @@ function bindEvents() {
     for (const file of files) {
       try {
         const res = await compressImageFile(file, 1600, 'image/jpeg', 0.9);
+        const photoId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        const imageKey = `draft:B:photo:${photoId}`;
+        const savedInIdb = await saveDraftImage(imageKey, res.dataUrl);
         stateB.photos.push({
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          id: photoId,
+          imageKey: savedInIdb ? imageKey : '',
           dataUrl: res.dataUrl,
           offsetX: 0,
           offsetY: 0,
@@ -2546,7 +2643,10 @@ function bindEvents() {
     if (!file) return;
     try {
       const res = await compressImageFile(file, 1600, 'image/jpeg', 0.9);
+      const imageKey = 'draft:D:photo';
+      const savedInIdb = await saveDraftImage(imageKey, res.dataUrl);
       stateD.photo = {
+        imageKey: savedInIdb ? imageKey : '',
         dataUrl: res.dataUrl,
         offsetX: 0,
         offsetY: 0,
@@ -2688,7 +2788,10 @@ function bindEvents() {
     if (!file) return;
     try {
       const res = await compressImageFile(file, 1600, 'image/jpeg', 0.9);
+      const imageKey = 'draft:E:photo';
+      const savedInIdb = await saveDraftImage(imageKey, res.dataUrl);
       stateE.photo = {
+        imageKey: savedInIdb ? imageKey : '',
         dataUrl: res.dataUrl,
         offsetX: 0,
         offsetY: 0,
@@ -3033,22 +3136,34 @@ function syncActiveScreenVisibility() {
 
 async function redrawActiveCanvasOnResume() {
   try {
-    if (currentView === 'A' && stateA.step === 5) {
-      await renderTypeACanvasNow();
-    } else if (currentView === 'B' && stateB.step === 1 && stateB.photos.length > 0) {
-      await drawCropStageB();
-    } else if (currentView === 'B' && stateB.step === 4) {
-      await redrawTypeBFinalCanvas();
+    if (currentView === 'A') {
+      await hydrateDraftImages('A', stateA);
+      if (stateA.step === 5) {
+        await renderTypeACanvasNow();
+      }
+    } else if (currentView === 'B') {
+      await hydrateDraftImages('B', stateB);
+      if (stateB.step === 1 && stateB.photos.length > 0) {
+        await drawCropStageB();
+      } else if (stateB.step === 4) {
+        await redrawTypeBFinalCanvas();
+      }
     } else if (currentView === 'C' && stateC.step === 3) {
       await redrawTypeCFinalCanvas();
-    } else if (currentView === 'D' && stateD.step === 1 && stateD.photo) {
-      await drawCropStageD();
-    } else if (currentView === 'D' && stateD.step === 4) {
-      await redrawTypeDFinalCanvas();
-    } else if (currentView === 'E' && stateE.step === 1 && stateE.photo) {
-      await drawCropStageE();
-    } else if (currentView === 'E' && stateE.step === 4) {
-      await redrawTypeEFinalCanvas();
+    } else if (currentView === 'D') {
+      await hydrateDraftImages('D', stateD);
+      if (stateD.step === 1 && stateD.photo) {
+        await drawCropStageD();
+      } else if (stateD.step === 4) {
+        await redrawTypeDFinalCanvas();
+      }
+    } else if (currentView === 'E') {
+      await hydrateDraftImages('E', stateE);
+      if (stateE.step === 1 && stateE.photo) {
+        await drawCropStageE();
+      } else if (stateE.step === 4) {
+        await redrawTypeEFinalCanvas();
+      }
     } else if (currentView === 'home') {
       refreshHomeView();
     }

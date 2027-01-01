@@ -40,9 +40,15 @@ function clampStep(val, maxStep) {
   return Math.max(1, Math.min(maxStep, Math.round(num)));
 }
 
+function isValidImageKey(key) {
+  return typeof key === 'string' && key.startsWith('draft:') && key.length <= 128;
+}
+
 function sanitizePhotoItem(photo) {
   if (!isPlainObject(photo)) return null;
-  if (typeof photo.dataUrl !== 'string' || !photo.dataUrl.startsWith('data:image/')) {
+  const hasDataUrl = typeof photo.dataUrl === 'string' && photo.dataUrl.startsWith('data:image/');
+  const hasImageKey = isValidImageKey(photo.imageKey);
+  if (!hasDataUrl && !hasImageKey) {
     return null;
   }
   const offsetX = Number(photo.offsetX);
@@ -50,7 +56,8 @@ function sanitizePhotoItem(photo) {
   const zoom = Number(photo.zoom);
   return {
     ...(typeof photo.id === 'string' ? { id: photo.id } : {}),
-    dataUrl: photo.dataUrl,
+    ...(hasImageKey ? { imageKey: photo.imageKey } : {}),
+    dataUrl: hasDataUrl ? photo.dataUrl : '',
     offsetX: Number.isFinite(offsetX) ? Math.max(-1, Math.min(1, offsetX)) : 0,
     offsetY: Number.isFinite(offsetY) ? Math.max(-1, Math.min(1, offsetY)) : 0,
     zoom: Number.isFinite(zoom) ? Math.max(1, Math.min(2.2, zoom)) : 1
@@ -74,9 +81,13 @@ function validateLoadedDraft(parsed) {
     a.closedOverrides = isPlainObject(a.closedOverrides) ? a.closedOverrides : {};
     a.events = isPlainObject(a.events) ? a.events : {};
     a.specialDays = isPlainObject(a.specialDays) ? a.specialDays : {};
-    if (typeof a.customBgDataUrl !== 'string' || (a.customBgDataUrl && !a.customBgDataUrl.startsWith('data:image/'))) {
+    a.customBgImageKey = isValidImageKey(a.customBgImageKey) ? a.customBgImageKey : '';
+    const hasDataUrl = typeof a.customBgDataUrl === 'string' && a.customBgDataUrl.startsWith('data:image/');
+    if (!hasDataUrl) {
       a.customBgDataUrl = '';
-      if (a.bgMode === 'custom') a.bgMode = 'preset';
+      if (a.bgMode === 'custom' && !a.customBgImageKey) {
+        a.bgMode = 'preset';
+      }
     }
     clean.typeA = a;
   } else if (parsed.type === 'B') {
@@ -263,32 +274,49 @@ export function clearDraft() {
   }
 }
 
+function sanitizePhotoForStorage(photo, stripInlineData = false) {
+  if (!isPlainObject(photo)) return null;
+  if (isValidImageKey(photo.imageKey)) {
+    return {
+      ...(typeof photo.id === 'string' ? { id: photo.id } : {}),
+      imageKey: photo.imageKey,
+      dataUrl: '',
+      offsetX: photo.offsetX || 0,
+      offsetY: photo.offsetY || 0,
+      zoom: photo.zoom || 1
+    };
+  }
+  if (!stripInlineData && typeof photo.dataUrl === 'string' && photo.dataUrl.startsWith('data:image/') && photo.dataUrl.length <= 200000) {
+    return photo;
+  }
+  return null;
+}
+
 function sanitizeDraftForStorage(draft, stripAllImages = false) {
   const copy = JSON.parse(JSON.stringify(draft));
-  // Avoid storing oversized custom background images in draft (> 350KB)
-  if (copy.typeA && copy.typeA.customBgDataUrl) {
-    if (stripAllImages || copy.typeA.customBgDataUrl.length > 350000) {
+  // Offload Type A custom background to IndexedDB when imageKey is available
+  if (copy.typeA) {
+    if (isValidImageKey(copy.typeA.customBgImageKey)) {
       copy.typeA.customBgDataUrl = '';
-      copy.typeA.customBgOmitted = true;
+      copy.typeA.customBgOmitted = false;
+    } else if (copy.typeA.customBgDataUrl) {
+      if (stripAllImages || copy.typeA.customBgDataUrl.length > 250000) {
+        copy.typeA.customBgDataUrl = '';
+        copy.typeA.customBgOmitted = true;
+      }
     }
   }
-  // Avoid storing raw multi-MB photos from Type B in localStorage draft
+  // Keep lightweight IndexedDB references for all Type B photos (unlimited size via IndexedDB)
   if (copy.typeB && Array.isArray(copy.typeB.photos)) {
-    copy.typeB.photos = stripAllImages
-      ? []
-      : copy.typeB.photos
-          .filter((p) => p && typeof p.dataUrl === 'string' && p.dataUrl.length <= 250000)
-          .slice(0, 3);
+    copy.typeB.photos = copy.typeB.photos
+      .map((p) => sanitizePhotoForStorage(p, stripAllImages))
+      .filter(Boolean);
   }
-  if (copy.typeD && copy.typeD.photo && typeof copy.typeD.photo.dataUrl === 'string') {
-    if (stripAllImages || copy.typeD.photo.dataUrl.length > 250000) {
-      copy.typeD.photo = null;
-    }
+  if (copy.typeD && copy.typeD.photo) {
+    copy.typeD.photo = sanitizePhotoForStorage(copy.typeD.photo, stripAllImages);
   }
-  if (copy.typeE && copy.typeE.photo && typeof copy.typeE.photo.dataUrl === 'string') {
-    if (stripAllImages || copy.typeE.photo.dataUrl.length > 250000) {
-      copy.typeE.photo = null;
-    }
+  if (copy.typeE && copy.typeE.photo) {
+    copy.typeE.photo = sanitizePhotoForStorage(copy.typeE.photo, stripAllImages);
   }
   return copy;
 }

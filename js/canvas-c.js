@@ -1,7 +1,7 @@
 // Type C: Notice / Temporary Closure Canvas Renderer (1080 x 1350 PNG)
 
-import { formatDateRangeJP, formatSlashDateJP } from './holidays.js?v=v15';
-import { FONT_STACKS, getSafeCanvasContext, ensureCanvasFonts, loadImage, drawRoundedRect, wrapTextLines, fitTextToBox } from './canvas-utils.js?v=v15';
+import { formatDateRangeJP, formatSlashDateJP } from './holidays.js?v=v16';
+import { FONT_STACKS, getSafeCanvasContext, ensureCanvasFonts, loadImage, drawRoundedRect, wrapTextLines, fitTextToBox } from './canvas-utils.js?v=v16';
 
 export const TYPE_C_WIDTH = 1080;
 export const TYPE_C_HEIGHT = 1350;

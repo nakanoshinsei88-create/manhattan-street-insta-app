@@ -15,7 +15,8 @@ export const DEFAULT_SETTINGS = {
   phone: '099-222-3939',
   gemUrl: '',
   regularEvents: ['ワイン会', '日本酒会', 'ほろ酔い会'],
-  fontScale: 'normal'
+  fontScale: 'normal',
+  calendarClosedColor: 'blue'
 };
 
 function safeRemoveItem(key) {
@@ -167,6 +168,7 @@ export function loadSettings() {
       phone: safeString(parsed.phone, DEFAULT_SETTINGS.phone) || DEFAULT_SETTINGS.phone,
       gemUrl: safeString(parsed.gemUrl, DEFAULT_SETTINGS.gemUrl),
       fontScale: parsed.fontScale === 'large' ? 'large' : 'normal',
+      calendarClosedColor: parsed.calendarClosedColor === 'classic' ? 'classic' : 'blue',
       regularEvents: events.length > 0 ? events : [...DEFAULT_SETTINGS.regularEvents]
     };
   } catch {

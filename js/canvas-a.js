@@ -1,7 +1,7 @@
 // Type A: Monthly Business Calendar Canvas Renderer (1080 x 1350 PNG)
 
-import { ENGLISH_MONTHS, getJapaneseHolidaysForYear, getDefaultClosedInfo, toDateKey } from './holidays.js?v=v16';
-import { SEASONAL_META, drawSeasonalBackground } from './backgrounds.js?v=v16';
+import { ENGLISH_MONTHS, getJapaneseHolidaysForYear, getDefaultClosedInfo, toDateKey } from './holidays.js?v=v17';
+import { SEASONAL_META, drawSeasonalBackground } from './backgrounds.js?v=v17';
 import {
   FONT_STACKS,
   getSafeCanvasContext,
@@ -11,8 +11,8 @@ import {
   drawRoundedRect,
   drawImageCover,
   fitTextToBox
-} from './canvas-utils.js?v=v16';
-import { loadWomanIllustration } from './store.js?v=v16';
+} from './canvas-utils.js?v=v17';
+import { loadWomanIllustration } from './store.js?v=v17';
 
 export const TYPE_A_WIDTH = 1080;
 export const TYPE_A_HEIGHT = 1350;
@@ -187,6 +187,14 @@ export async function renderCalendarCanvas(canvas, state, settings, womanIllustr
   const closedOverrides = state.closedOverrides || {};
   const events = state.events || {};
   const specialDays = state.specialDays || {};
+  const isBlueClosed = (state.closedHolidayColor || (settings && settings.calendarClosedColor) || 'blue') !== 'classic';
+
+  const closedCellBg = isBlueClosed ? '#D8E9FA' : '#EADBC8';
+  const closedCellStroke = isBlueClosed ? 'rgba(29, 78, 216, 0.24)' : null;
+  const closedDayNumColor = isBlueClosed ? '#1A4B8C' : '#6E5038';
+  const closedLabelColor = isBlueClosed ? '#1D56A3' : '#805E43';
+  const closedHolidayLabelColor = isBlueClosed ? '#1A4B8C' : '#6E5038';
+  const holidayTextColor = isBlueClosed ? '#144594' : '#9F1239';
 
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < 7; c++) {
@@ -239,7 +247,7 @@ export async function renderCalendarCanvas(canvas, state, settings, womanIllustr
         ctx.fillText(String(dayNum), x + 12, y + 10);
 
         if (holidayName) {
-          drawHolidayBadge(ctx, x, y, cellW);
+          drawHolidayBadge(ctx, x, y, cellW, isBlueClosed);
         }
 
         // Event label (fits longer event names cleanly on 5-row and 6-row grids)
@@ -278,7 +286,7 @@ export async function renderCalendarCanvas(canvas, state, settings, womanIllustr
         ctx.fillText(String(dayNum), x + 12, y + 10);
 
         if (holidayName) {
-          drawHolidayBadge(ctx, x, y, cellW);
+          drawHolidayBadge(ctx, x, y, cellW, isBlueClosed);
         }
 
         const displaySpecial = specialLabel === '年末年始休業' ? '年末年始\n休業' : specialLabel;
@@ -304,22 +312,28 @@ export async function renderCalendarCanvas(canvas, state, settings, womanIllustr
           ctx.fillText(ln, x + cellW / 2, firstLineY + idx * lineH);
         });
       } else if (isClosed) {
-        // Closed day: beige / light brown cell
-        ctx.fillStyle = '#EADBC8';
+        // Closed day: blue (default) or classic beige cell
+        ctx.fillStyle = closedCellBg;
         drawRoundedRect(ctx, x, y, cellW, cellH, 16);
         ctx.fill();
         ctx.shadowColor = 'transparent';
 
-        ctx.fillStyle = holidayName ? '#9F1239' : '#6E5038';
+        if (closedCellStroke) {
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = closedCellStroke;
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = holidayName ? holidayTextColor : closedDayNumColor;
         ctx.font = `700 30px ${FONT_STACKS.gothic}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillText(String(dayNum), x + 12, y + 10);
 
         if (holidayName) {
-          drawHolidayBadge(ctx, x, y, cellW);
+          drawHolidayBadge(ctx, x, y, cellW, isBlueClosed);
 
-          ctx.fillStyle = '#6E5038';
+          ctx.fillStyle = closedHolidayLabelColor;
           ctx.font = `700 20px ${FONT_STACKS.gothic}`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -334,11 +348,11 @@ export async function renderCalendarCanvas(canvas, state, settings, womanIllustr
             12,
             `700 {size}px ${FONT_STACKS.gothic}`
           );
-          ctx.fillStyle = '#9F1239';
+          ctx.fillStyle = holidayTextColor;
           ctx.font = `700 ${hFit.fontSize}px ${FONT_STACKS.gothic}`;
           ctx.fillText(hFit.lines[0] || holidayName, x + cellW / 2, y + cellH * 0.80);
         } else {
-          ctx.fillStyle = '#805E43';
+          ctx.fillStyle = closedLabelColor;
           ctx.font = `700 20px ${FONT_STACKS.gothic}`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -351,14 +365,14 @@ export async function renderCalendarCanvas(canvas, state, settings, womanIllustr
         ctx.fill();
         ctx.shadowColor = 'transparent';
 
-        ctx.fillStyle = holidayName ? '#9F1239' : '#241E1C';
+        ctx.fillStyle = holidayName ? holidayTextColor : '#241E1C';
         ctx.font = `700 32px ${FONT_STACKS.gothic}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillText(String(dayNum), x + 12, y + 10);
 
         if (holidayName) {
-          drawHolidayBadge(ctx, x, y, cellW);
+          drawHolidayBadge(ctx, x, y, cellW, isBlueClosed);
           const hFit = fitTextToBox(
             ctx,
             holidayName,
@@ -368,7 +382,7 @@ export async function renderCalendarCanvas(canvas, state, settings, womanIllustr
             12,
             `700 {size}px ${FONT_STACKS.gothic}`
           );
-          ctx.fillStyle = '#9F1239';
+          ctx.fillStyle = holidayTextColor;
           ctx.font = `700 ${hFit.fontSize}px ${FONT_STACKS.gothic}`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -526,14 +540,14 @@ function drawCalendarCharacter(ctx, img) {
   ctx.restore();
 }
 
-function drawHolidayBadge(ctx, cellX, cellY, cellW) {
+function drawHolidayBadge(ctx, cellX, cellY, cellW, isBlue = true) {
   const badgeW = 32;
   const badgeH = 26;
   const bx = cellX + cellW - badgeW - 10;
   const by = cellY + 10;
 
   ctx.save();
-  ctx.fillStyle = '#C82829';
+  ctx.fillStyle = isBlue ? '#1D5FD1' : '#C82829';
   drawRoundedRect(ctx, bx, by, badgeW, badgeH, 8);
   ctx.fill();
 

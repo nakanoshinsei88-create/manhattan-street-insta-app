@@ -1,7 +1,7 @@
 // Auto-generated Instagram captions (Method 1) and Gemini prompts (Method 2)
 
-import { SEASONAL_META } from './backgrounds.js?v=v16';
-import { formatMonthDayJP, formatDateRangeJP, parseDateKey } from './holidays.js?v=v16';
+import { SEASONAL_META } from './backgrounds.js?v=v17';
+import { formatMonthDayJP, formatDateRangeJP, parseDateKey } from './holidays.js?v=v17';
 
 function getHashtagsForEvent(eventName) {
   const name = (eventName || '').trim();

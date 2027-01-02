@@ -802,6 +802,29 @@ textarea:focus-visible {
   color: #9F1239;
 }
 
+/* Blue theme for closed days & national holidays in Calendar Editor */
+.is-closed-blue .swatch-closed {
+  background: #D8E9FA;
+  border-color: #2563EB;
+}
+
+.is-closed-blue .swatch-holiday {
+  background: #DBEAFE;
+  color: #1D4ED8;
+  border-color: #1D4ED8;
+}
+
+.is-closed-blue .ed-cell.is-closed {
+  background: #D8E9FA;
+  color: #1A4B8C;
+  border-color: #7BB0EB;
+}
+
+.is-closed-blue .ed-cell.is-holiday .ed-day-num,
+.is-closed-blue .ed-holiday-hint {
+  color: #1D4ED8;
+}
+
 .ed-cell.is-active {
   outline: 3px solid var(--primary);
   outline-offset: 1px;

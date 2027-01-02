@@ -41,16 +41,16 @@
     })();
   </script>
 
-  <link rel="manifest" href="./manifest.webmanifest?v=v16">
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=v16">
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=v16">
-  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png?v=v16">
+  <link rel="manifest" href="./manifest.webmanifest?v=v17">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=v17">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=v17">
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png?v=v17">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Great+Vibes&family=Noto+Sans+JP:wght@400;500;700&family=Playfair+Display:wght@600;700&family=Shippori+Mincho:wght@500;700&family=Yomogi&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./css/styles.css?v=v16">
+  <link rel="stylesheet" href="./css/styles.css?v=v17">
 </head>
 <body>
   <div class="app-shell">
@@ -205,6 +205,15 @@
             <div class="toggle-pair">
               <button type="button" class="toggle-btn" id="a-hours-on" data-hours-pill="on">表示する</button>
               <button type="button" class="toggle-btn" id="a-hours-off" data-hours-pill="off">表示しない</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <p class="field-label">定休日と祝日の色</p>
+            <p class="field-help">定休日（日曜・月曜・祝日）と祝日の色を選べます。</p>
+            <div class="toggle-pair">
+              <button type="button" class="toggle-btn" id="a-closed-blue" data-closed-color="blue">青色</button>
+              <button type="button" class="toggle-btn" id="a-closed-classic" data-closed-color="classic">ベージュ・赤</button>
             </div>
           </div>
         </div>
@@ -1054,6 +1063,6 @@
     })();
   </script>
 
-  <script type="module" src="./js/app.js?v=v16" onerror="window.__msShowErrorFallback && window.__msShowErrorFallback('module-load')"></script>
+  <script type="module" src="./js/app.js?v=v17" onerror="window.__msShowErrorFallback && window.__msShowErrorFallback('module-load')"></script>
 </body>
 </html>

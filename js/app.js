@@ -14,13 +14,13 @@ import {
   loadInstallGuideDismissed,
   saveInstallGuideDismissed,
   DEFAULT_SETTINGS
-} from './store.js?v=v16';
+} from './store.js?v=v17';
 import {
   saveDraftImage,
   loadDraftImage,
   deleteDraftImage,
   clearAllDraftImages
-} from './imageStorage.js?v=v16';
+} from './imageStorage.js?v=v17';
 import {
   ENGLISH_MONTHS,
   getJapaneseHolidaysForYear,
@@ -30,14 +30,14 @@ import {
   formatMonthDayJP,
   getNextMonthYearMonth,
   getTodayDateKey
-} from './holidays.js?v=v16';
-import { SEASONAL_META } from './backgrounds.js?v=v16';
-import { generateGeminiPrompt } from './captions.js?v=v16';
-import { renderCalendarCanvas } from './canvas-a.js?v=v16';
-import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js?v=v16';
-import { renderNoticeCanvas } from './canvas-c.js?v=v16';
-import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js?v=v16';
-import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js?v=v16';
+} from './holidays.js?v=v17';
+import { SEASONAL_META } from './backgrounds.js?v=v17';
+import { generateGeminiPrompt } from './captions.js?v=v17';
+import { renderCalendarCanvas } from './canvas-a.js?v=v17';
+import { renderEventPhotoCanvas, buildEventFilename } from './canvas-b.js?v=v17';
+import { renderNoticeCanvas } from './canvas-c.js?v=v17';
+import { renderDrinkPhotoCanvas, buildDrinkFilename } from './canvas-d.js?v=v17';
+import { renderMusicPhotoCanvas, buildMusicFilename } from './canvas-e.js?v=v17';
 
 // ==================== App State ====================
 
@@ -80,6 +80,7 @@ function createInitialTypeA(ym = nextMonth) {
     customBgImageKey: '',
     logoColor: meta.suggestedLogoColor || 'white',
     showHoursPill: true,
+    closedHolidayColor: settings.calendarClosedColor === 'classic' ? 'classic' : 'blue',
     showWomanIllustration: true,
     closedOverrides: {},
     events: {},
@@ -1061,6 +1062,16 @@ function renderStepA2() {
   $('a-logo-yellow').classList.toggle('is-selected', stateA.logoColor === 'yellow');
   $('a-hours-on').classList.toggle('is-selected', stateA.showHoursPill !== false);
   $('a-hours-off').classList.toggle('is-selected', stateA.showHoursPill === false);
+
+  const isBlueClosed = (stateA.closedHolidayColor || settings.calendarClosedColor || 'blue') !== 'classic';
+  const blueBtn = $('a-closed-blue');
+  const classicBtn = $('a-closed-classic');
+  if (blueBtn && classicBtn) {
+    blueBtn.classList.toggle('is-selected', isBlueClosed);
+    blueBtn.setAttribute('aria-pressed', isBlueClosed ? 'true' : 'false');
+    classicBtn.classList.toggle('is-selected', !isBlueClosed);
+    classicBtn.setAttribute('aria-pressed', !isBlueClosed ? 'true' : 'false');
+  }
 }
 
 function getEffectiveClosed(year, month, day, holidays) {
@@ -1088,6 +1099,12 @@ function formatShortHolidayHint(name) {
 }
 
 function renderStepA3() {
+  const isBlueClosed = (stateA.closedHolidayColor || settings.calendarClosedColor || 'blue') !== 'classic';
+  const viewA = $('view-type-a');
+  if (viewA) {
+    viewA.classList.toggle('is-closed-blue', isBlueClosed);
+  }
+
   const calEl = $('a-editor-calendar');
   calEl.innerHTML = '';
 
@@ -2162,6 +2179,22 @@ function bindEvents() {
 
   $('a-hours-off').addEventListener('click', () => {
     stateA.showHoursPill = false;
+    renderStepA2();
+    persistCurrentDraft();
+  });
+
+  $('a-closed-blue').addEventListener('click', () => {
+    stateA.closedHolidayColor = 'blue';
+    settings.calendarClosedColor = 'blue';
+    saveSettings(settings);
+    renderStepA2();
+    persistCurrentDraft();
+  });
+
+  $('a-closed-classic').addEventListener('click', () => {
+    stateA.closedHolidayColor = 'classic';
+    settings.calendarClosedColor = 'classic';
+    saveSettings(settings);
     renderStepA2();
     persistCurrentDraft();
   });
